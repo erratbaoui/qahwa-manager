@@ -238,7 +238,7 @@ service cloud.firestore {
                'id', 'remoteId', 'staffId', 'staffRemoteId', 'status',
                'startedAt', 'endedAt', 'endedByTakeover', 'settledAt',
                'expectedCentimes', 'countedCentimes', 'failedOwnerPinAttempts',
-               'leftOpen', 'updatedAt', 'isDeleted'
+               'leftOpen', 'isManualEntry', 'updatedAt', 'isDeleted'
              ]) &&
              hasRequiredFields(['staffId', 'status', 'startedAt', 'updatedAt']) &&
              isOptionalId(data, 'id') &&
@@ -254,6 +254,7 @@ service cloud.firestore {
              isOptionalNonNegInt(data, 'countedCentimes', 1000000000) &&
              isOptionalNonNegInt(data, 'failedOwnerPinAttempts', 10000) &&
              (!('leftOpen' in data) || (data.leftOpen is list && data.leftOpen.size() <= 100)) &&
+             isOptionalBool(data, 'isManualEntry') &&
              isValidEpochMillis(data.updatedAt) &&
              isOptionalBool(data, 'isDeleted');
     }

@@ -284,6 +284,15 @@
     <string name="wifi_password_label">Mot de passe Wi-Fi invité (optionnel)</string>
     <string name="stamp_order_loyalty">Tamponner carte fidélité (+%1$d)</string>
     <string name="loyalty_stamped_toast">Carte de %1$s tamponnée (%2$d tampons)</string>
+    <string name="monthly_earnings">Revenus mensuels</string>
+    <string name="monthly_earnings_hint">Revenus bruts, dépenses et bénéfice net par mois — appuyez sur Partager pour exporter en CSV ou PDF</string>
+    <string name="best_month">Meilleur mois</string>
+    <string name="vs_prev_month">%1$s vs mois préc.</string>
+    <string name="export_report">Exporter le relevé</string>
+    <string name="export_csv_excel">Partager en CSV / Excel</string>
+    <string name="export_pdf_statement">Imprimer / Enregistrer en PDF</string>
+    <string name="manual_past_earnings">Revenus passés (saisie manuelle)</string>
+    <string name="manual_past_earnings_hint">Services historiques ajoutés manuellement — supprimez pour corriger</string>
     <plurals name="shifts_count">
         <item quantity="one">%d service</item>
         <item quantity="many">%d services</item>

@@ -21,25 +21,25 @@ class ShiftAlreadyActiveException : IllegalStateException("A shift is already ac
 @Dao
 abstract class ShiftDao {
 
-    @Query("SELECT * FROM shifts WHERE status = 'ACTIVE' LIMIT 1")
+    @Query("SELECT * FROM shifts WHERE status = 'ACTIVE' AND isDeleted = 0 LIMIT 1")
     abstract suspend fun getActive(): Shift?
 
-    @Query("SELECT shifts.*, staff.name AS staffName, staff.role AS staffRole FROM shifts JOIN staff ON staff.id = shifts.staffId WHERE shifts.status = 'ACTIVE' LIMIT 1")
+    @Query("SELECT shifts.*, staff.name AS staffName, staff.role AS staffRole FROM shifts JOIN staff ON staff.id = shifts.staffId WHERE shifts.status = 'ACTIVE' AND shifts.isDeleted = 0 LIMIT 1")
     abstract fun observeActive(): Flow<ShiftWithStaff?>
 
     @Query("SELECT shifts.*, staff.name AS staffName, staff.role AS staffRole FROM shifts JOIN staff ON staff.id = shifts.staffId WHERE shifts.id = :id")
     abstract fun observeById(id: Long): Flow<ShiftWithStaff?>
 
     /** Ended shifts waiting for the owner, oldest first. */
-    @Query("SELECT shifts.*, staff.name AS staffName, staff.role AS staffRole FROM shifts JOIN staff ON staff.id = shifts.staffId WHERE shifts.status = 'ENDED' ORDER BY shifts.endedAt ASC")
+    @Query("SELECT shifts.*, staff.name AS staffName, staff.role AS staffRole FROM shifts JOIN staff ON staff.id = shifts.staffId WHERE shifts.status = 'ENDED' AND shifts.isDeleted = 0 ORDER BY shifts.endedAt ASC")
     abstract fun observeToSettle(): Flow<List<ShiftWithStaff>>
 
     /** Settled shifts, newest first; [staffId] null means everyone. */
-    @Query("SELECT shifts.*, staff.name AS staffName, staff.role AS staffRole FROM shifts JOIN staff ON staff.id = shifts.staffId WHERE shifts.status = 'SETTLED' AND (:staffId IS NULL OR shifts.staffId = :staffId) ORDER BY shifts.settledAt DESC")
+    @Query("SELECT shifts.*, staff.name AS staffName, staff.role AS staffRole FROM shifts JOIN staff ON staff.id = shifts.staffId WHERE shifts.status = 'SETTLED' AND shifts.isDeleted = 0 AND (:staffId IS NULL OR shifts.staffId = :staffId) ORDER BY shifts.settledAt DESC")
     abstract fun observeSettled(staffId: Long?): Flow<List<ShiftWithStaff>>
 
     /** All ended or settled shifts, newest first, for owner analytics. */
-    @Query("SELECT shifts.*, staff.name AS staffName, staff.role AS staffRole FROM shifts JOIN staff ON staff.id = shifts.staffId WHERE shifts.status IN ('ENDED', 'SETTLED') ORDER BY shifts.startedAt DESC")
+    @Query("SELECT shifts.*, staff.name AS staffName, staff.role AS staffRole FROM shifts JOIN staff ON staff.id = shifts.staffId WHERE shifts.status IN ('ENDED', 'SETTLED') AND shifts.isDeleted = 0 ORDER BY shifts.startedAt DESC")
     abstract fun observeClosedShifts(): Flow<List<ShiftWithStaff>>
 
     /** Expected cash: everything marked paid during the shift. Whoever collects the money owes it. */
@@ -141,7 +141,7 @@ abstract class ShiftDao {
         return markSettled(shiftId, expected, countedCentimes, now) == 1
     }
 
-    /** Records a backdated, already-settled shift for historical earnings entry. */
+    /** Records a backdated, already-settled manual shift for historical earnings entry. */
     open suspend fun recordPastShift(
         staffId: Long,
         startedAt: Long,
@@ -157,7 +157,12 @@ abstract class ShiftDao {
             settledAt = settledAt,
             expectedCentimes = amountCentimes,
             countedCentimes = amountCentimes,
+            isManualEntry = true,
             updatedAt = settledAt,
         )
     )
+
+    /** Soft-deletes a manually entered past shift (real POS shifts cannot be deleted). */
+    @Query("UPDATE shifts SET isDeleted = 1, updatedAt = :now WHERE id = :shiftId AND isManualEntry = 1")
+    abstract suspend fun softDeleteManualShift(shiftId: Long, now: Long): Int
 }

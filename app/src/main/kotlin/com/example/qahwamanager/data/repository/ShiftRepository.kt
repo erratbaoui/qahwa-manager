@@ -101,6 +101,13 @@ class ShiftRepository @Inject constructor(
         return id
     }
 
+    /** Soft-deletes a manually entered past earnings shift. Returns true if deleted. */
+    suspend fun deletePastShift(shiftId: Long): Boolean {
+        val deleted = shiftDao.softDeleteManualShift(shiftId, clock.nowMillis()) == 1
+        if (deleted) syncPublisher.pushShift(shiftId)
+        return deleted
+    }
+
     fun observeReport(shiftId: Long): Flow<ShiftReport?> = combine(
         combine(
             shiftDao.observeById(shiftId),

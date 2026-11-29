@@ -68,6 +68,21 @@ data class WeeklyEarning(
         get() = totalCentimes - spendingsCentimes
 }
 
+data class MonthlyEarning(
+    val monthStartMillis: Long,
+    val monthEndMillis: Long,
+    val totalCentimes: Long,
+    val shiftCount: Int,
+    val spendingsCentimes: Long = 0L,
+    val changePercent: Int? = null,
+) {
+    val averagePerShiftCentimes: Long
+        get() = if (shiftCount == 0) 0L else totalCentimes / shiftCount
+
+    val netCentimes: Long
+        get() = totalCentimes - spendingsCentimes
+}
+
 data class OwnerDashboardUiState(
     val period: DashboardPeriod = DashboardPeriod.THIS_WEEK,
     val totalEarningsCentimes: Long = 0L,
@@ -80,6 +95,8 @@ data class OwnerDashboardUiState(
     val topStaff: List<StaffPerformance> = emptyList(),
     val dailyEarnings: List<DailyEarning> = emptyList(),
     val weeklyEarnings: List<WeeklyEarning> = emptyList(),
+    val monthlyEarnings: List<MonthlyEarning> = emptyList(),
+    val manualPastShifts: List<ShiftWithStaff> = emptyList(),
     val spendings: List<Spending> = emptyList(),
 ) {
     val netEarningsCentimes: Long
@@ -103,11 +120,21 @@ fun classifyShiftSlot(startedAtMillis: Long, timeZone: TimeZone = TimeZone.getDe
 }
 
 /**
- * Earnings attributed to a closed shift: prefers the cash handed over ([countedCentimes]) for
- * traditional ticket-bowl workflows, falling back to POS [expectedCentimes] if no cash was entered.
+ * Unified gross revenue for a closed shift:
+ * - Manual past earnings entry -> uses recorded gross amount (`countedCentimes ?: expectedCentimes`).
+ * - Live POS shift with orders -> uses `expectedCentimes` (sum of paid orders, never double-deducting shift spendings).
+ * - Ticket-bowl shift (no POS orders, `expectedCentimes == 0`) -> `countedCentimes + shiftSpendingsCentimes`
+ *   so drawer spendings paid out before handover are never double-deducted when computing Net Profit.
  */
-fun ShiftWithStaff.earningsCentimes(): Long =
-    shift.countedCentimes ?: shift.expectedCentimes ?: 0L
+fun ShiftWithStaff.earningsCentimes(shiftSpendingsCentimes: Long = 0L): Long {
+    val expected = shift.expectedCentimes ?: 0L
+    val counted = shift.countedCentimes
+    return when {
+        shift.isManualEntry -> counted ?: expected
+        counted != null -> maxOf(expected, counted + shiftSpendingsCentimes)
+        else -> expected
+    }
+}
 
 fun computeOwnerDashboardState(
     closedShifts: List<ShiftWithStaff>,
@@ -124,18 +151,27 @@ fun computeOwnerDashboardState(
     }
 
     val activeSpendings = allSpendings.filter { !it.isDeleted }
+    val spendingsByShiftId = activeSpendings
+        .filter { it.shiftId != null }
+        .groupBy { it.shiftId!! }
+        .mapValues { (_, list) -> list.sumOf { it.amountCentimes } }
+
     val filteredSpendings = activeSpendings.filter { it.spentAt >= minStart }
     val totalSpendings = filteredSpendings.sumOf { it.amountCentimes }
 
-    val allWaiterShifts = closedShifts.filter { it.staffRole == StaffRole.WAITER }
-    val weeklyEarnings = computeWeeklyEarnings(allWaiterShifts, activeSpendings, timeZone)
+    val allWaiterShifts = closedShifts.filter { it.staffRole == StaffRole.WAITER && !it.shift.isDeleted }
+    val weeklyEarnings = computeWeeklyEarnings(allWaiterShifts, activeSpendings, spendingsByShiftId, timeZone)
+    val monthlyEarnings = computeMonthlyEarnings(allWaiterShifts, activeSpendings, spendingsByShiftId, timeZone)
 
     val filtered = allWaiterShifts.filter { it.shift.startedAt >= minStart }
+    val manualPastShifts = filtered.filter { it.shift.isManualEntry }
     if (filtered.isEmpty()) {
         return OwnerDashboardUiState(
             period = period,
             totalSpendingsCentimes = totalSpendings,
             weeklyEarnings = weeklyEarnings,
+            monthlyEarnings = monthlyEarnings,
+            manualPastShifts = manualPastShifts,
             spendings = filteredSpendings,
         )
     }
@@ -150,7 +186,8 @@ fun computeOwnerDashboardState(
     val byDay = sortedMapOf<Long, Long>()
 
     for (entry in filtered) {
-        val earnings = entry.earningsCentimes()
+        val shiftSpendings = spendingsByShiftId[entry.shift.id] ?: 0L
+        val earnings = entry.earningsCentimes(shiftSpendings)
         totalEarnings += earnings
 
         when (classifyShiftSlot(entry.shift.startedAt, timeZone)) {
@@ -202,6 +239,8 @@ fun computeOwnerDashboardState(
         topStaff = topStaff,
         dailyEarnings = dailyEarnings,
         weeklyEarnings = weeklyEarnings,
+        monthlyEarnings = monthlyEarnings,
+        manualPastShifts = manualPastShifts,
         spendings = filteredSpendings,
     )
 }
@@ -209,6 +248,7 @@ fun computeOwnerDashboardState(
 private fun computeWeeklyEarnings(
     waiterShifts: List<ShiftWithStaff>,
     spendings: List<Spending>,
+    spendingsByShiftId: Map<Long, Long>,
     timeZone: TimeZone,
 ): List<WeeklyEarning> {
     if (waiterShifts.isEmpty() && spendings.isEmpty()) return emptyList()
@@ -218,7 +258,7 @@ private fun computeWeeklyEarnings(
     for (entry in waiterShifts) {
         val weekStart = startOfWeek(entry.shift.startedAt, timeZone)
         val current = byWeek[weekStart]
-        val earnings = entry.earningsCentimes()
+        val earnings = entry.earningsCentimes(spendingsByShiftId[entry.shift.id] ?: 0L)
         byWeek[weekStart] = if (current == null) {
             earnings to 1
         } else {
@@ -247,6 +287,10 @@ private fun computeWeeklyEarnings(
         val weekEnd = Calendar.getInstance(timeZone).apply {
             timeInMillis = weekStart
             add(Calendar.DAY_OF_YEAR, 6)
+            set(Calendar.HOUR_OF_DAY, 23)
+            set(Calendar.MINUTE, 59)
+            set(Calendar.SECOND, 59)
+            set(Calendar.MILLISECOND, 999)
         }.timeInMillis
         WeeklyEarning(
             weekStartMillis = weekStart,
@@ -254,6 +298,61 @@ private fun computeWeeklyEarnings(
             totalCentimes = total,
             shiftCount = count,
             spendingsCentimes = weekSpendings,
+            changePercent = changePct,
+        )
+    }.asReversed().take(12)
+}
+
+private fun computeMonthlyEarnings(
+    waiterShifts: List<ShiftWithStaff>,
+    spendings: List<Spending>,
+    spendingsByShiftId: Map<Long, Long>,
+    timeZone: TimeZone,
+): List<MonthlyEarning> {
+    if (waiterShifts.isEmpty() && spendings.isEmpty()) return emptyList()
+    val byMonth = sortedMapOf<Long, Pair<Long, Int>>()
+    val spendingsByMonth = hashMapOf<Long, Long>()
+
+    for (entry in waiterShifts) {
+        val monthStart = startOfMonth(entry.shift.startedAt, timeZone)
+        val current = byMonth[monthStart]
+        val earnings = entry.earningsCentimes(spendingsByShiftId[entry.shift.id] ?: 0L)
+        byMonth[monthStart] = if (current == null) {
+            earnings to 1
+        } else {
+            (current.first + earnings) to (current.second + 1)
+        }
+    }
+
+    for (spending in spendings) {
+        val monthStart = startOfMonth(spending.spentAt, timeZone)
+        spendingsByMonth[monthStart] = (spendingsByMonth[monthStart] ?: 0L) + spending.amountCentimes
+        if (monthStart !in byMonth) {
+            byMonth[monthStart] = 0L to 0
+        }
+    }
+
+    val chronological = byMonth.entries.toList()
+    return chronological.mapIndexed { index, (monthStart, pair) ->
+        val (total, count) = pair
+        val monthSpendings = spendingsByMonth[monthStart] ?: 0L
+        val prevTotal = chronological.getOrNull(index - 1)?.value?.first
+        val changePct = if (prevTotal != null && prevTotal > 0L) {
+            (((total - prevTotal) * 100L) / prevTotal).toInt()
+        } else {
+            null
+        }
+        val monthEnd = Calendar.getInstance(timeZone).apply {
+            timeInMillis = monthStart
+            add(Calendar.MONTH, 1)
+            add(Calendar.MILLISECOND, -1)
+        }.timeInMillis
+        MonthlyEarning(
+            monthStartMillis = monthStart,
+            monthEndMillis = monthEnd,
+            totalCentimes = total,
+            shiftCount = count,
+            spendingsCentimes = monthSpendings,
             changePercent = changePct,
         )
     }.asReversed().take(12)
@@ -353,9 +452,15 @@ class OwnerDashboardViewModel @Inject constructor(
             initialValue = emptyList(),
         )
 
+    private val closedShiftsState: StateFlow<List<ShiftWithStaff>> = shiftRepository.observeClosedShifts()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    private val spendingsState: StateFlow<List<Spending>> = spendingRepository.observeAll()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     val uiState: StateFlow<OwnerDashboardUiState> = combine(
-        shiftRepository.observeClosedShifts(),
-        spendingRepository.observeAll(),
+        closedShiftsState,
+        spendingsState,
         _period,
     ) { shifts, spendings, selectedPeriod ->
         computeOwnerDashboardState(
@@ -372,6 +477,60 @@ class OwnerDashboardViewModel @Inject constructor(
 
     fun selectPeriod(period: DashboardPeriod) {
         _period.value = period
+    }
+
+    /** Builds the exact itemized export payload for any week or month range `[startMillis..endMillis]`. */
+    fun buildPeriodExport(
+        periodTitle: String,
+        fileSlug: String,
+        startMillis: Long,
+        endMillis: Long,
+        timeZone: TimeZone = TimeZone.getDefault(),
+    ): PeriodExportData {
+        val activeSpendings = spendingsState.value.filter { !it.isDeleted }
+        val spendingsByShiftId = activeSpendings
+            .filter { it.shiftId != null }
+            .groupBy { it.shiftId!! }
+            .mapValues { (_, list) -> list.sumOf { it.amountCentimes } }
+
+        val periodShifts = closedShiftsState.value
+            .filter {
+                it.staffRole == StaffRole.WAITER &&
+                    !it.shift.isDeleted &&
+                    it.shift.startedAt in startMillis..endMillis
+            }
+            .sortedBy { it.shift.startedAt }
+            .map { entry ->
+                val shiftSpendings = spendingsByShiftId[entry.shift.id] ?: 0L
+                ShiftExportRow(
+                    shiftId = entry.shift.id,
+                    startedAt = entry.shift.startedAt,
+                    slot = classifyShiftSlot(entry.shift.startedAt, timeZone),
+                    staffName = entry.staffName,
+                    isManualEntry = entry.shift.isManualEntry,
+                    grossCentimes = entry.earningsCentimes(shiftSpendings),
+                    shiftSpendingsCentimes = shiftSpendings,
+                    countedCentimes = entry.shift.countedCentimes,
+                )
+            }
+
+        val periodSpendings = activeSpendings
+            .filter { it.spentAt in startMillis..endMillis }
+            .sortedBy { it.spentAt }
+
+        val gross = periodShifts.sumOf { it.grossCentimes }
+        val spent = periodSpendings.sumOf { it.amountCentimes }
+        return PeriodExportData(
+            periodTitle = periodTitle,
+            fileSlug = fileSlug,
+            startMillis = startMillis,
+            endMillis = endMillis,
+            grossCentimes = gross,
+            spendingsCentimes = spent,
+            netCentimes = gross - spent,
+            shifts = periodShifts,
+            spendings = periodSpendings,
+        )
     }
 
     fun addPastEarnings(
@@ -399,6 +558,13 @@ class OwnerDashboardViewModel @Inject constructor(
         }
     }
 
+    fun deletePastShift(shiftId: Long) {
+        if (!ownerSession.isOwnerMode.value) return
+        viewModelScope.launch {
+            shiftRepository.deletePastShift(shiftId)
+        }
+    }
+
     fun addSpending(
         title: String,
         utcDateMillis: Long,
@@ -411,11 +577,12 @@ class OwnerDashboardViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 val (spentAt, _) = pastShiftBounds(utcDateMillis, slot)
-                val activeShiftId = shiftRepository.activeShiftId()
+                // Owner dashboard spendings are standalone café expenses (shiftId = null) so they
+                // never distort an unrelated active waiter's cash drawer.
                 spendingRepository.addSpending(
                     title = title,
                     amountCentimes = amountCentimes,
-                    shiftId = activeShiftId,
+                    shiftId = null,
                     spentAt = spentAt,
                 )
                 onDone()

@@ -185,28 +185,28 @@ class FakeShiftDao(private val orderDao: FakeOrderDao, private val staffDao: Fak
     private fun withStaff(list: List<Shift>): Flow<List<ShiftWithStaff>> =
         combine(shifts, staffDao.staff) { _, _ -> list.map { it.withStaff() } }
 
-    override suspend fun getActive(): Shift? = shifts.value.find { it.status == ShiftStatus.ACTIVE }
+    override suspend fun getActive(): Shift? = shifts.value.find { it.status == ShiftStatus.ACTIVE && !it.isDeleted }
 
     override fun observeActive(): Flow<ShiftWithStaff?> =
-        combine(shifts, staffDao.staff) { list, _ -> list.find { it.status == ShiftStatus.ACTIVE }?.withStaff() }
+        combine(shifts, staffDao.staff) { list, _ -> list.find { it.status == ShiftStatus.ACTIVE && !it.isDeleted }?.withStaff() }
 
     override fun observeById(id: Long): Flow<ShiftWithStaff?> =
         combine(shifts, staffDao.staff) { list, _ -> list.find { it.id == id }?.withStaff() }
 
     override fun observeToSettle(): Flow<List<ShiftWithStaff>> =
         combine(shifts, staffDao.staff) { list, _ ->
-            list.filter { it.status == ShiftStatus.ENDED }.sortedBy { it.endedAt }.map { it.withStaff() }
+            list.filter { it.status == ShiftStatus.ENDED && !it.isDeleted }.sortedBy { it.endedAt }.map { it.withStaff() }
         }
 
     override fun observeSettled(staffId: Long?): Flow<List<ShiftWithStaff>> =
         combine(shifts, staffDao.staff) { list, _ ->
-            list.filter { it.status == ShiftStatus.SETTLED && (staffId == null || it.staffId == staffId) }
+            list.filter { it.status == ShiftStatus.SETTLED && !it.isDeleted && (staffId == null || it.staffId == staffId) }
                 .sortedByDescending { it.settledAt }.map { it.withStaff() }
         }
 
     override fun observeClosedShifts(): Flow<List<ShiftWithStaff>> =
         combine(shifts, staffDao.staff) { list, _ ->
-            list.filter { it.status == ShiftStatus.ENDED || it.status == ShiftStatus.SETTLED }
+            list.filter { (it.status == ShiftStatus.ENDED || it.status == ShiftStatus.SETTLED) && !it.isDeleted }
                 .sortedByDescending { it.startedAt }.map { it.withStaff() }
         }
 
@@ -286,6 +286,14 @@ class FakeShiftDao(private val orderDao: FakeOrderDao, private val staffDao: Fak
             list.map {
                 if (it.id == target.id) it.copy(status = ShiftStatus.SETTLED, expectedCentimes = expected, countedCentimes = counted, settledAt = now) else it
             }
+        }
+        return 1
+    }
+
+    override suspend fun softDeleteManualShift(shiftId: Long, now: Long): Int {
+        val target = shifts.value.find { it.id == shiftId && it.isManualEntry } ?: return 0
+        shifts.update { list ->
+            list.map { if (it.id == target.id) it.copy(isDeleted = true, updatedAt = now) else it }
         }
         return 1
     }

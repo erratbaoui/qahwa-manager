@@ -181,3 +181,14 @@ val MIGRATION_6_7 = object : Migration(6, 7) {
         db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_loyalty_customers_remoteId` ON `loyalty_customers` (`remoteId`)")
     }
 }
+
+/**
+ * v7 -> v8: adds `isManualEntry` and `isDeleted` to `shifts` so backdated manual earnings
+ * can be distinguished from POS shifts, edited, or soft-deleted cleanly.
+ */
+val MIGRATION_7_8 = object : Migration(7, 8) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `shifts` ADD COLUMN `isManualEntry` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE `shifts` ADD COLUMN `isDeleted` INTEGER NOT NULL DEFAULT 0")
+    }
+}

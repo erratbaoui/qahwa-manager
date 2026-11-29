@@ -296,6 +296,15 @@
     <string name="wifi_password_label">كلمة مرور Wi-Fi للزبائن (اختياري)</string>
     <string name="stamp_order_loyalty">ختم بطاقة الولاء (+%1$d)</string>
     <string name="loyalty_stamped_toast">تم ختم بطاقة %1$s (%2$d أختام حالياً)</string>
+    <string name="monthly_earnings">الأرباح الشهرية</string>
+    <string name="monthly_earnings_hint">إجمالي الأرباح والمصاريف وصافي الربح لكل شهر — اضغط مشاركة للتصدير كـ CSV أو PDF</string>
+    <string name="best_month">أفضل شهر</string>
+    <string name="vs_prev_month">%1$s عن الشهر السابق</string>
+    <string name="export_report">تصدير التقرير المالي</string>
+    <string name="export_csv_excel">مشاركة ملف Excel / CSV</string>
+    <string name="export_pdf_statement">طباعة / حفظ كشف PDF</string>
+    <string name="manual_past_earnings">الأرباح السابقة المضافة يدوياً</string>
+    <string name="manual_past_earnings_hint">الورديات التاريخية المسجلة يدوياً — اضغط حذف لتصحيح أي خطأ</string>
     <plurals name="shifts_count">
         <item quantity="zero">%d وردية</item>
         <item quantity="one">وردية واحدة</item>

@@ -239,7 +239,7 @@ class OwnerDashboardViewModelTest {
             ),
         )
         val spendings = listOf(
-            Spending(id = 1, shiftId = 1, title = "Milk & Mint", amountCentimes = 8_000L, spentAt = utcMillis(2026, 11, 20, 11)),
+            Spending(id = 1, shiftId = null, title = "Milk & Mint", amountCentimes = 8_000L, spentAt = utcMillis(2026, 11, 20, 11)),
             Spending(id = 2, shiftId = null, title = "Deleted", amountCentimes = 5_000L, spentAt = utcMillis(2026, 11, 20, 12), isDeleted = true),
         )
 

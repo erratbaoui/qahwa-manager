@@ -28,6 +28,9 @@ import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.NightsStay
+import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -46,11 +49,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -63,6 +68,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.qahwamanager.R
+import com.example.qahwamanager.data.model.ShiftWithStaff
 import com.example.qahwamanager.data.model.Spending
 import com.example.qahwamanager.data.model.Staff
 import com.example.qahwamanager.ui.auth.LocalOwnerGate
@@ -102,8 +108,26 @@ fun OwnerDashboardScreen(
     val waiters by viewModel.waiters.collectAsStateWithLifecycle()
     val isSaving by viewModel.isSaving.collectAsStateWithLifecycle()
     val gate = LocalOwnerGate.current
-    var showAddPastEarnings by remember { mutableStateOf(false) }
-    var showAddSpending by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    var showAddPastEarnings by rememberSaveable { mutableStateOf(false) }
+    var showAddSpending by rememberSaveable { mutableStateOf(false) }
+    var showMonthlyBreakdown by rememberSaveable { mutableStateOf(false) }
+    var exportReport by remember { mutableStateOf<PeriodExportData?>(null) }
+
+    exportReport?.let { report ->
+        ExportPeriodDialog(
+            report = report,
+            onExportCsv = {
+                FinancialReportExporter.shareCsv(context, report, "Qahwa Café")
+                exportReport = null
+            },
+            onExportPdf = {
+                FinancialReportExporter.printPdfStatement(context, report, "Qahwa Café")
+                exportReport = null
+            },
+            onDismiss = { exportReport = null },
+        )
+    }
 
     if (showAddPastEarnings) {
         AddPastEarningsDialog(
@@ -240,15 +264,97 @@ fun OwnerDashboardScreen(
                             onDelete = { id -> gate.require { viewModel.deleteSpending(id) } },
                         )
                     }
+                    // 4c. Manual Past Earnings (editable/deletable)
+                    if (state.manualPastShifts.isNotEmpty()) {
+                        SectionTitleWithHint(
+                            title = stringResource(R.string.manual_past_earnings),
+                            hint = stringResource(R.string.manual_past_earnings_hint),
+                        )
+                        ManualPastShiftsCard(
+                            shifts = state.manualPastShifts,
+                            onDelete = { id -> gate.require { viewModel.deletePastShift(id) } },
+                        )
+                    }
                 }
 
-                // 5. Week-by-Week Earnings Breakdown (always visible whenever any waiter shift exists)
-                if (state.weeklyEarnings.isNotEmpty()) {
-                    SectionTitleWithHint(
-                        title = stringResource(R.string.weekly_earnings),
-                        hint = stringResource(R.string.weekly_earnings_hint),
-                    )
-                    WeeklyEarningsCard(weeks = state.weeklyEarnings)
+                // 5. Weekly / Monthly Earnings & Spendings Breakdown with 1-Tap CSV & PDF Export
+                if (state.weeklyEarnings.isNotEmpty() || state.monthlyEarnings.isNotEmpty()) {
+                    val qColors = QahwaTheme.colors
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        FilterChip(
+                            selected = !showMonthlyBreakdown,
+                            onClick = { showMonthlyBreakdown = false },
+                            label = { Text(stringResource(R.string.weekly_earnings)) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                                containerColor = qColors.cardSurface,
+                                labelColor = qColors.textSecondary,
+                            ),
+                            border = FilterChipDefaults.filterChipBorder(
+                                enabled = true,
+                                selected = !showMonthlyBreakdown,
+                                borderColor = qColors.divider,
+                                selectedBorderColor = Color.Transparent,
+                            ),
+                        )
+                        FilterChip(
+                            selected = showMonthlyBreakdown,
+                            onClick = { showMonthlyBreakdown = true },
+                            label = { Text(stringResource(R.string.monthly_earnings)) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                                containerColor = qColors.cardSurface,
+                                labelColor = qColors.textSecondary,
+                            ),
+                            border = FilterChipDefaults.filterChipBorder(
+                                enabled = true,
+                                selected = showMonthlyBreakdown,
+                                borderColor = qColors.divider,
+                                selectedBorderColor = Color.Transparent,
+                            ),
+                        )
+                    }
+
+                    if (!showMonthlyBreakdown) {
+                        SectionTitleWithHint(
+                            title = stringResource(R.string.weekly_earnings),
+                            hint = stringResource(R.string.weekly_earnings_hint),
+                        )
+                        WeeklyEarningsCard(
+                            weeks = state.weeklyEarnings,
+                            onExportWeek = { week, label ->
+                                val slugFormat = SimpleDateFormat("yyyy_MM_dd", Locale.US)
+                                exportReport = viewModel.buildPeriodExport(
+                                    periodTitle = label,
+                                    fileSlug = "week_${slugFormat.format(Date(week.weekStartMillis))}",
+                                    startMillis = week.weekStartMillis,
+                                    endMillis = week.weekEndMillis,
+                                )
+                            },
+                        )
+                    } else {
+                        SectionTitleWithHint(
+                            title = stringResource(R.string.monthly_earnings),
+                            hint = stringResource(R.string.monthly_earnings_hint),
+                        )
+                        MonthlyEarningsCard(
+                            months = state.monthlyEarnings,
+                            onExportMonth = { month, label ->
+                                val slugFormat = SimpleDateFormat("yyyy_MM", Locale.US)
+                                exportReport = viewModel.buildPeriodExport(
+                                    periodTitle = label,
+                                    fileSlug = "month_${slugFormat.format(Date(month.monthStartMillis))}",
+                                    startMillis = month.monthStartMillis,
+                                    endMillis = month.monthEndMillis,
+                                )
+                            },
+                        )
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
@@ -527,7 +633,10 @@ private fun DailyEarningsChartCard(days: List<DailyEarning>) {
 }
 
 @Composable
-private fun WeeklyEarningsCard(weeks: List<WeeklyEarning>) {
+private fun WeeklyEarningsCard(
+    weeks: List<WeeklyEarning>,
+    onExportWeek: (WeeklyEarning, String) -> Unit,
+) {
     val qColors = QahwaTheme.colors
     val rangeFormat = rememberDateFormat("d MMM")
     val maxTotal = weeks.maxOfOrNull { it.totalCentimes }?.coerceAtLeast(1L) ?: 1L
@@ -591,20 +700,33 @@ private fun WeeklyEarningsCard(weeks: List<WeeklyEarning>) {
                             )
                         }
 
-                        Column(horizontalAlignment = Alignment.End) {
-                            QahwaCurrencyText(
-                                centimes = week.netCentimes,
-                                color = if (isBest) BrandAmberGold else qColors.primaryAccent,
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                            week.changePercent?.let { pct ->
-                                val positive = pct >= 0
-                                val label = if (positive) "+$pct%" else "$pct%"
-                                Text(
-                                    text = stringResource(R.string.vs_prev_week, label),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (positive) qColors.success else qColors.warning,
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(horizontalAlignment = Alignment.End) {
+                                QahwaCurrencyText(
+                                    centimes = week.netCentimes,
+                                    color = if (isBest) BrandAmberGold else qColors.primaryAccent,
+                                    style = MaterialTheme.typography.titleMedium,
+                                )
+                                week.changePercent?.let { pct ->
+                                    val positive = pct >= 0
+                                    val label = if (positive) "+$pct%" else "$pct%"
+                                    Text(
+                                        text = stringResource(R.string.vs_prev_week, label),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (positive) qColors.success else qColors.warning,
+                                    )
+                                }
+                            }
+                            IconButton(
+                                onClick = { onExportWeek(week, rangeText) },
+                                modifier = Modifier.size(48.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Share,
+                                    contentDescription = stringResource(R.string.export_report),
+                                    tint = qColors.primaryAccent,
+                                    modifier = Modifier.size(20.dp),
                                 )
                             }
                         }
@@ -624,6 +746,269 @@ private fun WeeklyEarningsCard(weeks: List<WeeklyEarning>) {
                                 .clip(RoundedCornerShape(3.dp))
                                 .background(if (isBest) BrandAmberGold else qColors.primaryAccent),
                         )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MonthlyEarningsCard(
+    months: List<MonthlyEarning>,
+    onExportMonth: (MonthlyEarning, String) -> Unit,
+) {
+    val qColors = QahwaTheme.colors
+    val monthFormat = rememberDateFormat("MMMM yyyy")
+    val maxTotal = months.maxOfOrNull { it.totalCentimes }?.coerceAtLeast(1L) ?: 1L
+
+    QahwaCard(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            months.forEachIndexed { index, month ->
+                if (index > 0) QahwaDivider()
+                val isBest = month.totalCentimes == maxTotal && months.size > 1
+                val ratio = (month.totalCentimes.toFloat() / maxTotal.toFloat()).coerceIn(0.05f, 1f)
+                val monthLabel = monthFormat.format(Date(month.monthStartMillis))
+
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Text(
+                                    text = monthLabel,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = qColors.textPrimary,
+                                )
+                                if (isBest) {
+                                    Surface(
+                                        shape = RoundedCornerShape(6.dp),
+                                        color = BrandAmberGold.copy(alpha = 0.18f),
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.best_month),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (qColors.isDark) BrandAmberGold else qColors.primaryAccent,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                        )
+                                    }
+                                }
+                            }
+                            Text(
+                                text = pluralStringResource(R.plurals.shifts_count, month.shiftCount, month.shiftCount) +
+                                    " · " + stringResource(R.string.avg_short, formatMad(month.averagePerShiftCentimes)) +
+                                    if (month.spendingsCentimes > 0L) {
+                                        " · " + stringResource(R.string.spendings_short, formatMad(month.spendingsCentimes))
+                                    } else "",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = qColors.textSecondary,
+                            )
+                        }
+
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(horizontalAlignment = Alignment.End) {
+                                QahwaCurrencyText(
+                                    centimes = month.netCentimes,
+                                    color = if (isBest) BrandAmberGold else qColors.primaryAccent,
+                                    style = MaterialTheme.typography.titleMedium,
+                                )
+                                month.changePercent?.let { pct ->
+                                    val positive = pct >= 0
+                                    val label = if (positive) "+$pct%" else "$pct%"
+                                    Text(
+                                        text = stringResource(R.string.vs_prev_month, label),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (positive) qColors.success else qColors.warning,
+                                    )
+                                }
+                            }
+                            IconButton(
+                                onClick = { onExportMonth(month, monthLabel) },
+                                modifier = Modifier.size(48.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Share,
+                                    contentDescription = stringResource(R.string.export_report),
+                                    tint = qColors.primaryAccent,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        }
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(3.dp))
+                            .background(qColors.elevatedSurface),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(ratio)
+                                .fillMaxHeight()
+                                .clip(RoundedCornerShape(3.dp))
+                                .background(if (isBest) BrandAmberGold else qColors.primaryAccent),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ManualPastShiftsCard(
+    shifts: List<ShiftWithStaff>,
+    onDelete: (Long) -> Unit,
+) {
+    val qColors = QahwaTheme.colors
+    val dateFormat = rememberDateFormat("EEE, d MMM yyyy")
+
+    QahwaCard(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            shifts.forEachIndexed { index, entry ->
+                if (index > 0) QahwaDivider()
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = entry.staffName,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = qColors.textPrimary,
+                        )
+                        Text(
+                            text = dateFormat.format(Date(entry.shift.startedAt)),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = qColors.textSecondary,
+                        )
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        QahwaCurrencyText(
+                            centimes = entry.earningsCentimes(),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = qColors.primaryAccent,
+                        )
+                        IconButton(
+                            onClick = { onDelete(entry.shift.id) },
+                            modifier = Modifier.size(48.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Delete,
+                                contentDescription = stringResource(R.string.delete),
+                                tint = qColors.error,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExportPeriodDialog(
+    report: PeriodExportData,
+    onExportCsv: () -> Unit,
+    onExportPdf: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val qColors = QahwaTheme.colors
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = qColors.cardSurface,
+            border = BorderStroke(1.dp, qColors.divider),
+            modifier = Modifier
+                .resetsOwnerIdleTimer()
+                .widthIn(max = 440.dp),
+        ) {
+            Column(
+                modifier = Modifier.padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.export_report),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = qColors.textPrimary,
+                )
+                Text(
+                    text = report.periodTitle,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = qColors.primaryAccent,
+                    fontWeight = FontWeight.Bold,
+                )
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = qColors.background,
+                    border = BorderStroke(1.dp, qColors.divider),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(stringResource(R.string.gross_earnings), style = MaterialTheme.typography.bodySmall, color = qColors.textSecondary)
+                            Text(formatMad(report.grossCentimes), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = qColors.textPrimary)
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(stringResource(R.string.spendings_title), style = MaterialTheme.typography.bodySmall, color = qColors.textSecondary)
+                            Text("-${formatMad(report.spendingsCentimes)}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = qColors.warning)
+                        }
+                        QahwaDivider()
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(stringResource(R.string.net_earnings), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = qColors.textPrimary)
+                            Text(formatMad(report.netCentimes), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = qColors.primaryAccent)
+                        }
+                    }
+                }
+                QahwaPrimaryButton(
+                    text = stringResource(R.string.export_csv_excel),
+                    onClick = onExportCsv,
+                    leadingIcon = Icons.Default.TableChart,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                QahwaSecondaryButton(
+                    text = stringResource(R.string.export_pdf_statement),
+                    onClick = onExportPdf,
+                    leadingIcon = Icons.Default.PictureAsPdf,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    TextButton(onClick = onDismiss) {
+                        Text(stringResource(R.string.cancel), color = qColors.textSecondary)
                     }
                 }
             }

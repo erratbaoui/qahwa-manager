@@ -32,8 +32,10 @@ data class Shift(
     val expectedCentimes: Long? = null,
     val countedCentimes: Long? = null,
     val failedOwnerPinAttempts: Int = 0,
+    @ColumnInfo(defaultValue = "0") val isManualEntry: Boolean = false,
     @ColumnInfo(defaultValue = "") val remoteId: String = UUID.randomUUID().toString(),
-    @ColumnInfo(defaultValue = "0") val updatedAt: Long = 0L
+    @ColumnInfo(defaultValue = "0") val updatedAt: Long = 0L,
+    @ColumnInfo(defaultValue = "0") val isDeleted: Boolean = false,
 )
 
 /** Counted minus expected once both are known (negative = short, positive = over), otherwise null. */

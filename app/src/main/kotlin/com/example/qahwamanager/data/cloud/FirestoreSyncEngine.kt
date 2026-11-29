@@ -195,6 +195,8 @@ class FirestoreSyncEngine @Inject constructor(
                                     expectedCentimes = remote.expectedCentimes,
                                     countedCentimes = remote.countedCentimes,
                                     failedOwnerPinAttempts = remote.failedOwnerPinAttempts,
+                                    isManualEntry = remote.isManualEntry,
+                                    isDeleted = remote.isDeleted,
                                     remoteId = remote.remoteId,
                                     updatedAt = remote.updatedAt,
                                 ),

@@ -39,6 +39,8 @@ data class RemoteShiftRecord(
     val expectedCentimes: Long?,
     val countedCentimes: Long?,
     val failedOwnerPinAttempts: Int,
+    val isManualEntry: Boolean = false,
+    val isDeleted: Boolean = false,
     val updatedAt: Long,
     val leftOpen: List<RemoteShiftLeftOpen>,
 )
@@ -153,6 +155,8 @@ object FirestoreSyncMapper {
         "expectedCentimes" to shift.expectedCentimes,
         "countedCentimes" to shift.countedCentimes,
         "failedOwnerPinAttempts" to shift.failedOwnerPinAttempts,
+        "isManualEntry" to shift.isManualEntry,
+        "isDeleted" to shift.isDeleted,
         "updatedAt" to shift.updatedAt,
         "leftOpen" to leftOpen.map {
             mapOf("orderRemoteId" to it.orderRemoteId, "totalCentimes" to it.totalCentimes)
@@ -181,6 +185,8 @@ object FirestoreSyncMapper {
             expectedCentimes = data.longValue("expectedCentimes"),
             countedCentimes = data.longValue("countedCentimes"),
             failedOwnerPinAttempts = (data["failedOwnerPinAttempts"] as? Number)?.toInt() ?: 0,
+            isManualEntry = (data["isManualEntry"] as? Boolean) ?: false,
+            isDeleted = (data["isDeleted"] as? Boolean) ?: false,
             updatedAt = data.longValue("updatedAt") ?: 0L,
             leftOpen = leftOpen,
         )

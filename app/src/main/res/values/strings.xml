@@ -280,6 +280,15 @@
     <string name="wifi_password_label">Guest Wi-Fi Password (optional)</string>
     <string name="stamp_order_loyalty">Stamp Loyalty Card (+%1$d)</string>
     <string name="loyalty_stamped_toast">Stamped %1$s (%2$d total stamps)</string>
+    <string name="monthly_earnings">Monthly Earnings</string>
+    <string name="monthly_earnings_hint">Gross earnings, spendings, and net profit by calendar month — tap Share to export CSV or PDF</string>
+    <string name="best_month">Best month</string>
+    <string name="vs_prev_month">%1$s vs prev month</string>
+    <string name="export_report">Export Statement</string>
+    <string name="export_csv_excel">Share CSV / Excel Spreadsheet</string>
+    <string name="export_pdf_statement">Print / Save PDF Statement</string>
+    <string name="manual_past_earnings">Manual Past Earnings</string>
+    <string name="manual_past_earnings_hint">Manually logged historical shifts — tap Delete to correct an entry</string>
     <plurals name="shifts_count">
         <item quantity="one">%d shift</item>
         <item quantity="other">%d shifts</item>
