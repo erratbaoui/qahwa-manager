@@ -50,6 +50,19 @@ rules_version = '2';
 //   - /cafes/{cafeId}/orders/{docId}
 //   - /cafes/{cafeId}/spendings/{docId}
 //   - /cafes/{cafeId}/loyalty_customers/{docId} (member-only list/update; public get & 0-stamp self-enrollment create for deterministic docId ^phone_[0-9]{8,15}$)
+//   - /cafes/{cafeId}/activity_alerts/{docId} (member-only read & append-only create; immutable, no update/delete)
+//
+// Collection: /cafes/{cafeId}/activity_alerts/{docId}
+// Document ID: Auto-generated or UUID string
+// Fields:
+//   - type: string (required, 'EARNINGS' | 'SPENDING' | 'LOW_STOCK') - Alert category
+//   - title: string (required, 1..120 chars) - Human-readable alert summary
+//   - amountCentimes: int | null (optional, 0..1000000000) - Monetary amount in centimes
+//   - quantity: int | float | null (optional, >= 0) - Stock quantity for low-stock alerts
+//   - unit: string | null (optional, <= 30 chars) - Unit of measure for low-stock alerts
+//   - actorUid: string (required, 1..128 chars, == request.auth.uid on create) - Acting member UID
+//   - actorName: string | null (optional, <= 100 chars) - Denormalized acting member display name
+//   - createdAt: int (required, epoch millis >= 0) - Alert creation timestamp
 //
 // Collection: /cafes/{cafeId}/public_profile/{docId}
 // Document ID: Singleton config ID (e.g., 'config')
@@ -384,6 +397,23 @@ service cloud.firestore {
              isValidEpochMillis(data.updatedAt);
     }
 
+    function isValidActivityAlert(data) {
+      return hasOnlyAllowedFields([
+               'type', 'title', 'amountCentimes', 'quantity', 'unit',
+               'actorUid', 'actorName', 'createdAt'
+             ]) &&
+             hasRequiredFields(['type', 'title', 'actorUid', 'createdAt']) &&
+             data.type in ['EARNINGS', 'SPENDING', 'LOW_STOCK'] &&
+             isNonEmptyString(data.title, 120) &&
+             isOptionalNonNegInt(data, 'amountCentimes', 1000000000) &&
+             (!('quantity' in data) || data.quantity == null || isNonNegNumber(data.quantity)) &&
+             isOptionalString(data, 'unit', 30) &&
+             isNonEmptyString(data.actorUid, 128) &&
+             data.actorUid == request.auth.uid &&
+             isOptionalString(data, 'actorName', 100) &&
+             isValidEpochMillis(data.createdAt);
+    }
+
     // ===============================================================
     // Collection Rules
     // ===============================================================
@@ -497,6 +527,12 @@ service cloud.firestore {
         allow list: if isCafeMember(cafeId);
         allow create, update: if isCafeMember(cafeId) && isValidPublicProfile(request.resource.data);
         allow delete: if false;
+      }
+
+      match /activity_alerts/{docId} {
+        allow read: if isCafeMember(cafeId);
+        allow create: if isCafeMember(cafeId) && isValidActivityAlert(request.resource.data);
+        allow update, delete: if false;
       }
     }
 

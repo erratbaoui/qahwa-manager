@@ -98,8 +98,11 @@ class FinancialReportExporterTest {
         val csv = FinancialReportExporter.buildCsvContent(report, "Café C Martinéz")
         assertTrue(csv.startsWith("\uFEFF"))
         assertTrue(csv.contains("Gross Earnings (MAD),500.00"))
+        assertTrue(csv.contains("Shift Drawer Spendings (MAD),0.00"))
+        assertTrue(csv.contains("General Cafe Spendings (MAD),60.00"))
         assertTrue(csv.contains("Total Spendings (MAD),60.00"))
-        assertTrue(csv.contains("Net Profit (MAD),440.00"))
+        assertTrue(csv.contains("Net Profit (Gross - All Spendings) (MAD),440.00"))
+        assertTrue(csv.contains("Net Profit Margin (%),88%"))
         assertTrue(csv.contains("\"Milk, Mint & Sugar\""))
 
         val html = FinancialReportExporter.buildPrintableHtml(report, "Café C Martinéz")

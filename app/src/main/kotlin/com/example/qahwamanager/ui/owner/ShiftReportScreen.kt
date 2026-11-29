@@ -77,6 +77,12 @@ fun ShiftReportScreen(
         val spendingsCentimes = remember(current.spendings) {
             current.spendings.sumOf { it.amountCentimes }
         }
+        val grossCentimes = when {
+            shift.isManualEntry -> counted ?: current.expectedCentimes
+            counted != null -> maxOf(current.expectedCentimes, counted + spendingsCentimes)
+            else -> current.expectedCentimes
+        }
+        val netProfitCentimes = grossCentimes - spendingsCentimes
         val netExpectedCentimes = (current.expectedCentimes - spendingsCentimes).coerceAtLeast(0L)
         Column(
             modifier = Modifier
@@ -102,7 +108,12 @@ fun ShiftReportScreen(
                     QahwaCard(modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             ReportRow(stringResource(R.string.orders_collected), current.paidOrders.size.toString())
-                            ReportRow(stringResource(R.string.expected_cash), formatMad(netExpectedCentimes), bold = true)
+                            ReportRow(stringResource(R.string.gross_earnings), formatMad(grossCentimes), bold = true)
+                            if (spendingsCentimes > 0L) {
+                                ReportRow(stringResource(R.string.shift_spendings), "-${formatMad(spendingsCentimes)}")
+                            }
+                            ReportRow(stringResource(R.string.net_earnings), formatMad(netProfitCentimes), bold = true)
+                            ReportRow(stringResource(R.string.expected_cash), formatMad(netExpectedCentimes), muted = true)
                             if (settled) {
                                 ReportRow(stringResource(R.string.counted_cash), formatMad(shift.countedCentimes ?: 0), bold = true)
                             } else {

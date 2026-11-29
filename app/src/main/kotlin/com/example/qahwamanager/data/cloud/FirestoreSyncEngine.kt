@@ -1,5 +1,6 @@
 package com.example.qahwamanager.data.cloud
 
+import android.content.Context
 import android.util.Log
 import com.example.qahwamanager.data.db.InventoryDao
 import com.example.qahwamanager.data.db.LoyaltyCustomerDao
@@ -16,9 +17,16 @@ import com.example.qahwamanager.data.model.Shift
 import com.example.qahwamanager.data.model.ShiftLeftOpen
 import com.example.qahwamanager.data.model.Spending
 import com.example.qahwamanager.data.model.Staff
+import com.example.qahwamanager.notifications.CoOwnerAlert
+import com.example.qahwamanager.notifications.CoOwnerAlertNotifier
+import com.example.qahwamanager.notifications.CoOwnerAlertType
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.DocumentChange
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.MetadataChanges
+import dagger.hilt.android.qualifiers.ApplicationContext
+import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -38,6 +46,8 @@ import javax.inject.Singleton
  */
 @Singleton
 class FirestoreSyncEngine @Inject constructor(
+    @param:ApplicationContext private val appContext: Context,
+    private val auth: FirebaseAuth,
     private val firestore: FirebaseFirestore,
     private val menuItemDao: MenuItemDao,
     private val inventoryDao: InventoryDao,
@@ -344,6 +354,36 @@ class FirestoreSyncEngine @Inject constructor(
                     pushLoyaltyConfig(LoyaltyConfig(updatedAt = System.currentTimeMillis()))
                 }
             }
+
+        val lastSeenAlertMs = CoOwnerAlertNotifier.getOrInitLastSeen(appContext, cafeId)
+        listeners += cafeRef.collection("activity_alerts")
+            .whereGreaterThan("createdAt", lastSeenAlertMs)
+            .addSnapshotListener { snap, err ->
+                if (err != null) {
+                    Log.w(TAG, "Activity alerts listener error", err)
+                    return@addSnapshotListener
+                }
+                val currentUid = auth.currentUser?.uid
+                snap?.documentChanges.orEmpty()
+                    .filter { it.type == DocumentChange.Type.ADDED }
+                    .forEach { change ->
+                        val doc = change.document
+                        val typeStr = doc.getString("type") ?: return@forEach
+                        val type = runCatching { CoOwnerAlertType.valueOf(typeStr) }.getOrNull() ?: return@forEach
+                        val alert = CoOwnerAlert(
+                            id = doc.id,
+                            type = type,
+                            title = doc.getString("title").orEmpty(),
+                            amountCentimes = doc.getLong("amountCentimes"),
+                            quantity = doc.getDouble("quantity"),
+                            unit = doc.getString("unit"),
+                            actorUid = doc.getString("actorUid").orEmpty(),
+                            actorName = doc.getString("actorName").orEmpty(),
+                            createdAt = doc.getLong("createdAt") ?: 0L,
+                        )
+                        CoOwnerAlertNotifier.notifyIfRelevant(appContext, cafeId, currentUid, alert)
+                    }
+            }
     }
 
     fun stop() {
@@ -454,6 +494,14 @@ class FirestoreSyncEngine @Inject constructor(
                     .await()
             }.onFailure { Log.w(TAG, "Failed to push inventory item ${item.remoteId}", it) }
         }
+        if (!item.isDeleted && item.quantity <= item.lowStockThreshold) {
+            publishCoOwnerAlert(
+                type = CoOwnerAlertType.LOW_STOCK,
+                title = item.name,
+                quantity = item.quantity,
+                unit = item.unit,
+            )
+        }
     }
 
     override fun pushStaff(staff: Staff) {
@@ -552,6 +600,41 @@ class FirestoreSyncEngine @Inject constructor(
                     .await()
                 Log.i(TAG, "Pushed loyalty config for cafe=$cafeId")
             }.onFailure { Log.w(TAG, "Failed to push loyalty config", it) }
+        }
+    }
+
+    override fun publishCoOwnerAlert(
+        type: CoOwnerAlertType,
+        title: String,
+        amountCentimes: Long?,
+        quantity: Double?,
+        unit: String?,
+    ) {
+        val cafeId = activeCafeId ?: return
+        val user = auth.currentUser ?: return
+        val cleanedTitle = title.trim().take(120)
+        if (cleanedTitle.isEmpty()) return
+        val actorName = user.displayName?.takeIf { it.isNotBlank() }
+            ?: user.email?.substringBefore("@")?.take(40)
+            ?: ""
+        val now = System.currentTimeMillis()
+        val payload = buildMap<String, Any?> {
+            put("type", type.name)
+            put("title", cleanedTitle)
+            if (amountCentimes != null) put("amountCentimes", amountCentimes.coerceAtLeast(0L))
+            if (quantity != null) put("quantity", quantity.coerceAtLeast(0.0))
+            if (!unit.isNullOrBlank()) put("unit", unit.take(30))
+            put("actorUid", user.uid)
+            put("actorName", actorName)
+            put("createdAt", now)
+        }
+        scope.launch {
+            runCatching {
+                firestore.collection("cafes").document(cafeId)
+                    .collection("activity_alerts").document(UUID.randomUUID().toString())
+                    .set(payload)
+                    .await()
+            }.onFailure { Log.w(TAG, "Failed to publish co-owner alert ($type)", it) }
         }
     }
 

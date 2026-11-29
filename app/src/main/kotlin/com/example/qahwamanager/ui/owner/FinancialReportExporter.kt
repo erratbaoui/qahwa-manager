@@ -24,7 +24,10 @@ data class ShiftExportRow(
     val grossCentimes: Long,
     val shiftSpendingsCentimes: Long,
     val countedCentimes: Long?,
-)
+) {
+    val netCentimes: Long
+        get() = grossCentimes - shiftSpendingsCentimes
+}
 
 data class PeriodExportData(
     val periodTitle: String,
@@ -36,7 +39,16 @@ data class PeriodExportData(
     val netCentimes: Long,
     val shifts: List<ShiftExportRow>,
     val spendings: List<Spending>,
-)
+) {
+    val shiftLinkedSpendingsCentimes: Long
+        get() = spendings.filter { it.shiftId != null }.sumOf { it.amountCentimes }
+
+    val generalSpendingsCentimes: Long
+        get() = spendings.filter { it.shiftId == null }.sumOf { it.amountCentimes }
+
+    val profitMarginPercent: Int?
+        get() = if (grossCentimes > 0L) ((netCentimes * 100L) / grossCentimes).toInt() else null
+}
 
 /**
  * Exports any Weekly or Monthly financial ledger to:
@@ -69,13 +81,16 @@ object FinancialReportExporter {
         sb.appendLine("Cafe,${csvCell(cafeName)}")
         sb.appendLine("Period,${csvCell(report.periodTitle)}")
         sb.appendLine("Gross Earnings (MAD),${formatMadPlain(report.grossCentimes)}")
+        sb.appendLine("Shift Drawer Spendings (MAD),${formatMadPlain(report.shiftLinkedSpendingsCentimes)}")
+        sb.appendLine("General Cafe Spendings (MAD),${formatMadPlain(report.generalSpendingsCentimes)}")
         sb.appendLine("Total Spendings (MAD),${formatMadPlain(report.spendingsCentimes)}")
-        sb.appendLine("Net Profit (MAD),${formatMadPlain(report.netCentimes)}")
+        sb.appendLine("Net Profit (Gross - All Spendings) (MAD),${formatMadPlain(report.netCentimes)}")
+        report.profitMarginPercent?.let { sb.appendLine("Net Profit Margin (%),$it%") }
         sb.appendLine("Shifts Count,${report.shifts.size}")
         sb.appendLine()
 
         sb.appendLine("EARNINGS BY SHIFT")
-        sb.appendLine("Date,Slot,Waiter,Source,Gross (MAD),Shift Spendings (MAD),Counted Cash (MAD)")
+        sb.appendLine("Date,Slot,Waiter,Source,Gross (MAD),Shift Spendings (MAD),Net Profit (MAD),Counted Cash (MAD)")
         for (row in report.shifts) {
             val source = if (row.isManualEntry) "Manual" else "POS"
             val counted = row.countedCentimes?.let { formatMadPlain(it) } ?: ""
@@ -87,6 +102,7 @@ object FinancialReportExporter {
                     csvCell(source),
                     formatMadPlain(row.grossCentimes),
                     formatMadPlain(row.shiftSpendingsCentimes),
+                    formatMadPlain(row.netCentimes),
                     counted,
                 ).joinToString(",")
             )
@@ -319,14 +335,15 @@ object FinancialReportExporter {
             canvas.drawText(report.periodTitle, MARGIN + 16f, y + 46f, subPaint)
             y += 78f
 
-            // 2. KPI Summary Boxes
+            // 2. KPI Summary Boxes (Gross, Spendings, Net Profit + Margin)
             val contentWidth = PAGE_WIDTH - MARGIN * 2
             val boxGap = 10f
             val boxWidth = (contentWidth - boxGap * 2) / 3f
+            val marginSuffix = report.profitMarginPercent?.let { " ($it%)" } ?: ""
             val kpis = listOf(
                 Triple("GROSS EARNINGS", "${formatMadPlain(report.grossCentimes)} MAD", forestColor),
                 Triple("TOTAL SPENDINGS", "-${formatMadPlain(report.spendingsCentimes)} MAD", negColor),
-                Triple("NET PROFIT", "${formatMadPlain(report.netCentimes)} MAD", forestColor),
+                Triple("NET PROFIT$marginSuffix", "${formatMadPlain(report.netCentimes)} MAD", forestColor),
             )
             kpis.forEachIndexed { idx, (label, value, valueColor) ->
                 val left = MARGIN + idx * (boxWidth + boxGap)
@@ -340,11 +357,24 @@ object FinancialReportExporter {
                 kpiValuePaint.color = valueColor
                 canvas.drawText(value, left + 12f, y + 38f, kpiValuePaint)
             }
-            y += 66f
+            y += 58f
 
-            val dateFmt = SimpleDateFormat("dd MMM yyyy · HH:mm", Locale.getDefault())
+            // Formula Breakdown Line
+            val formulaRect = RectF(MARGIN, y, PAGE_WIDTH - MARGIN, y + 26f)
+            fillPaint.color = creamColor
+            canvas.drawRoundRect(formulaRect, 6f, 6f, fillPaint)
+            canvas.drawRoundRect(formulaRect, 6f, 6f, strokePaint)
+            val formulaText =
+                "Net Profit = Gross (${formatMadPlain(report.grossCentimes)})" +
+                    " - Shift Spendings (${formatMadPlain(report.shiftLinkedSpendingsCentimes)})" +
+                    " - General Expenses (${formatMadPlain(report.generalSpendingsCentimes)})" +
+                    " = ${formatMadPlain(report.netCentimes)} MAD"
+            canvas.drawText(formulaText, MARGIN + 10f, y + 16f, headerCellPaint)
+            y += 38f
 
-            // 3. Earnings by Shift Table
+            val dateFmt = SimpleDateFormat("dd MMM · HH:mm", Locale.getDefault())
+
+            // 3. Earnings by Shift Table (with Gross, Shift Spendings, and Net Profit per shift)
             ensureSpace(44f)
             canvas.drawText("Earnings by Shift (${report.shifts.size})", MARGIN, y, sectionPaint)
             y += 8f
@@ -355,11 +385,11 @@ object FinancialReportExporter {
             fillPaint.color = creamColor
             canvas.drawRect(MARGIN, y, PAGE_WIDTH - MARGIN, y + 20f, fillPaint)
             canvas.drawText("Date", MARGIN + 6f, y + 13f, headerCellPaint)
-            canvas.drawText("Slot", MARGIN + 125f, y + 13f, headerCellPaint)
-            canvas.drawText("Waiter", MARGIN + 195f, y + 13f, headerCellPaint)
-            canvas.drawText("Source", MARGIN + 310f, y + 13f, headerCellPaint)
-            canvas.drawText("Gross", PAGE_WIDTH - MARGIN - 90f, y + 13f, headerCellPaint)
-            canvas.drawText("Counted", PAGE_WIDTH - MARGIN - 42f, y + 13f, headerCellPaint)
+            canvas.drawText("Waiter", MARGIN + 108f, y + 13f, headerCellPaint)
+            canvas.drawText("Source", MARGIN + 215f, y + 13f, headerCellPaint)
+            canvas.drawText("Gross", PAGE_WIDTH - MARGIN - 168f, y + 13f, headerCellPaint)
+            canvas.drawText("Spendings", PAGE_WIDTH - MARGIN - 108f, y + 13f, headerCellPaint)
+            canvas.drawText("Net Profit", PAGE_WIDTH - MARGIN - 44f, y + 13f, headerCellPaint)
             y += 22f
 
             if (report.shifts.isEmpty()) {
@@ -369,16 +399,30 @@ object FinancialReportExporter {
                 for (row in report.shifts) {
                     ensureSpace(20f)
                     val source = if (row.isManualEntry) "Manual" else "POS"
-                    val counted = row.countedCentimes?.let { formatMadPlain(it) } ?: "—"
                     canvas.drawText(dateFmt.format(Date(row.startedAt)), MARGIN + 6f, y + 12f, bodyPaint)
-                    canvas.drawText(row.slot.name, MARGIN + 125f, y + 12f, bodyPaint)
-                    canvas.drawText(row.staffName.take(18), MARGIN + 195f, y + 12f, bodyPaint)
-                    canvas.drawText(source, MARGIN + 310f, y + 12f, bodyPaint)
-                    canvas.drawText("${formatMadPlain(row.grossCentimes)} MAD", PAGE_WIDTH - MARGIN - 66f, y + 12f, bodyRightPaint)
-                    canvas.drawText(counted, PAGE_WIDTH - MARGIN - 6f, y + 12f, bodyRightPaint)
+                    canvas.drawText(row.staffName.take(16), MARGIN + 108f, y + 12f, bodyPaint)
+                    canvas.drawText("$source · ${row.slot.name.take(3)}", MARGIN + 215f, y + 12f, bodyPaint)
+                    canvas.drawText("${formatMadPlain(row.grossCentimes)}", PAGE_WIDTH - MARGIN - 134f, y + 12f, bodyRightPaint)
+                    canvas.drawText(
+                        if (row.shiftSpendingsCentimes > 0L) "-${formatMadPlain(row.shiftSpendingsCentimes)}" else "0.00",
+                        PAGE_WIDTH - MARGIN - 66f,
+                        y + 12f,
+                        if (row.shiftSpendingsCentimes > 0L) negRightPaint else bodyRightPaint,
+                    )
+                    canvas.drawText("${formatMadPlain(row.netCentimes)} MAD", PAGE_WIDTH - MARGIN - 6f, y + 12f, bodyRightPaint)
                     y += 18f
                     canvas.drawLine(MARGIN, y, PAGE_WIDTH - MARGIN, y, strokePaint)
                 }
+                // Totals row for shifts
+                ensureSpace(22f)
+                fillPaint.color = creamColor
+                canvas.drawRect(MARGIN, y, PAGE_WIDTH - MARGIN, y + 20f, fillPaint)
+                val shiftsNet = report.shifts.sumOf { it.netCentimes }
+                canvas.drawText("SHIFT TOTALS", MARGIN + 6f, y + 13f, headerCellPaint)
+                canvas.drawText(formatMadPlain(report.grossCentimes), PAGE_WIDTH - MARGIN - 134f, y + 13f, bodyRightPaint)
+                canvas.drawText("-${formatMadPlain(report.shiftLinkedSpendingsCentimes)}", PAGE_WIDTH - MARGIN - 66f, y + 13f, negRightPaint)
+                canvas.drawText("${formatMadPlain(shiftsNet)} MAD", PAGE_WIDTH - MARGIN - 6f, y + 13f, bodyRightPaint)
+                y += 22f
             }
 
             y += 20f

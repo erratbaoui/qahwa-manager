@@ -5,6 +5,7 @@ import com.example.qahwamanager.data.cloud.SyncPublisher
 import com.example.qahwamanager.data.db.SpendingDao
 import com.example.qahwamanager.data.model.Spending
 import com.example.qahwamanager.data.time.Clock
+import com.example.qahwamanager.notifications.CoOwnerAlertType
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -40,6 +41,11 @@ class SpendingRepository @Inject constructor(
         )
         val id = spendingDao.insert(spending)
         syncPublisher.pushSpending(id)
+        syncPublisher.publishCoOwnerAlert(
+            type = CoOwnerAlertType.SPENDING,
+            title = cleaned,
+            amountCentimes = amountCentimes,
+        )
         return id
     }
 

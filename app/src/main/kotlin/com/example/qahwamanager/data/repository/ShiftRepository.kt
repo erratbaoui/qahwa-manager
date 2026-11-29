@@ -12,6 +12,7 @@ import com.example.qahwamanager.data.model.ShiftStatus
 import com.example.qahwamanager.data.model.ShiftWithStaff
 import com.example.qahwamanager.data.model.Spending
 import com.example.qahwamanager.data.time.Clock
+import com.example.qahwamanager.notifications.CoOwnerAlertType
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import javax.inject.Inject
@@ -72,7 +73,14 @@ class ShiftRepository @Inject constructor(
     /** Settles an ENDED shift with the cash the owner counted. False if it isn't ENDED (already settled, or still active). */
     suspend fun settle(shiftId: Long, countedCentimes: Long): Boolean {
         val settled = shiftDao.settle(shiftId, countedCentimes, clock.nowMillis())
-        if (settled) syncPublisher.pushShift(shiftId)
+        if (settled) {
+            syncPublisher.pushShift(shiftId)
+            syncPublisher.publishCoOwnerAlert(
+                type = CoOwnerAlertType.EARNINGS,
+                title = "Shift #$shiftId",
+                amountCentimes = countedCentimes,
+            )
+        }
         return settled
     }
 
@@ -98,6 +106,11 @@ class ShiftRepository @Inject constructor(
             settledAt = clock.nowMillis(),
         )
         syncPublisher.pushShift(id)
+        syncPublisher.publishCoOwnerAlert(
+            type = CoOwnerAlertType.EARNINGS,
+            title = "Past Shift",
+            amountCentimes = amountCentimes,
+        )
         return id
     }
 

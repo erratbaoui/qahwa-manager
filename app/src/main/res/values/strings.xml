@@ -289,6 +289,13 @@
     <string name="export_pdf_statement">Print / Save PDF Statement</string>
     <string name="manual_past_earnings">Manual Past Earnings</string>
     <string name="manual_past_earnings_hint">Manually logged historical shifts — tap Delete to correct an entry</string>
+    <string name="co_owner_alert_channel">Co-Owner Activity Updates</string>
+    <string name="co_owner_alert_earnings_title">New Earnings Added</string>
+    <string name="co_owner_alert_earnings_body">+%1$s (%2$s)</string>
+    <string name="co_owner_alert_spending_title">New Spending Logged</string>
+    <string name="co_owner_alert_spending_body">-%1$s (%2$s)</string>
+    <string name="co_owner_alert_low_stock_title">Low Stock Alert</string>
+    <string name="co_owner_alert_low_stock_body">%1$s is running low (%2$s left)</string>
     <plurals name="shifts_count">
         <item quantity="one">%d shift</item>
         <item quantity="other">%d shifts</item>

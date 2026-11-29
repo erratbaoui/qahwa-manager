@@ -293,6 +293,13 @@
     <string name="export_pdf_statement">Imprimer / Enregistrer en PDF</string>
     <string name="manual_past_earnings">Revenus passés (saisie manuelle)</string>
     <string name="manual_past_earnings_hint">Services historiques ajoutés manuellement — supprimez pour corriger</string>
+    <string name="co_owner_alert_channel">Alertes co-gérant</string>
+    <string name="co_owner_alert_earnings_title">Nouveaux revenus ajoutés</string>
+    <string name="co_owner_alert_earnings_body">+%1$s (%2$s)</string>
+    <string name="co_owner_alert_spending_title">Nouvelle dépense enregistrée</string>
+    <string name="co_owner_alert_spending_body">-%1$s (%2$s)</string>
+    <string name="co_owner_alert_low_stock_title">Alerte stock faible</string>
+    <string name="co_owner_alert_low_stock_body">%1$s est bientôt en rupture (%2$s restant)</string>
     <plurals name="shifts_count">
         <item quantity="one">%d service</item>
         <item quantity="many">%d services</item>

@@ -305,6 +305,13 @@
     <string name="export_pdf_statement">طباعة / حفظ كشف PDF</string>
     <string name="manual_past_earnings">الأرباح السابقة المضافة يدوياً</string>
     <string name="manual_past_earnings_hint">الورديات التاريخية المسجلة يدوياً — اضغط حذف لتصحيح أي خطأ</string>
+    <string name="co_owner_alert_channel">تحديثات الشريك</string>
+    <string name="co_owner_alert_earnings_title">تمت إضافة أرباح جديدة</string>
+    <string name="co_owner_alert_earnings_body">+%1$s (%2$s)</string>
+    <string name="co_owner_alert_spending_title">تم تسجيل مصروف جديد</string>
+    <string name="co_owner_alert_spending_body">-%1$s (%2$s)</string>
+    <string name="co_owner_alert_low_stock_title">تنبيه انخفاض المخزون</string>
+    <string name="co_owner_alert_low_stock_body">%1$s منخفض المخزون (المتبقي %2$s)</string>
     <plurals name="shifts_count">
         <item quantity="zero">%d وردية</item>
         <item quantity="one">وردية واحدة</item>
