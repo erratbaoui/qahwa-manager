@@ -45,8 +45,6 @@ class LoyaltyViewModel @Inject constructor(
 
     private val _query = MutableStateFlow("")
     private val _showInactiveOnly = MutableStateFlow(false)
-    private val _feedback = MutableStateFlow<String?>(null)
-    val feedback: StateFlow<String?> = _feedback.asStateFlow()
 
     val isOwnerMode: StateFlow<Boolean> = ownerSession.isOwnerMode
     val nfcState: StateFlow<NfcWriteState> = nfcStandWriter.state

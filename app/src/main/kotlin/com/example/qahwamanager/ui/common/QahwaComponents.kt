@@ -41,7 +41,6 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -419,7 +418,7 @@ fun QahwaPrimaryButton(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier.height(52.dp),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(14.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = containerColor,
             contentColor = contentColor,
@@ -458,7 +457,7 @@ fun QahwaSecondaryButton(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier.height(52.dp),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(14.dp),
         colors = ButtonDefaults.outlinedButtonColors(
             contentColor = qColors.primaryAccent,
             disabledContentColor = qColors.textSecondary.copy(alpha = 0.38f),
@@ -499,7 +498,7 @@ fun QahwaDestructiveButton(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier.height(52.dp),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(14.dp),
         colors = ButtonDefaults.outlinedButtonColors(
             contentColor = qColors.error,
             disabledContentColor = qColors.error.copy(alpha = 0.38f),
@@ -607,21 +606,23 @@ fun QahwaCard(
         qColors.cardSurface
     }
 
+    val elevation = if (qColors.isDark || selected) 0.dp else 1.5.dp
+
     if (onClick != null) {
         Card(
             onClick = onClick,
             modifier = modifier,
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(18.dp),
             colors = CardDefaults.cardColors(containerColor = containerColor),
-            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+            elevation = CardDefaults.cardElevation(defaultElevation = elevation),
             border = borderStroke,
         ) { content() }
     } else {
         Card(
             modifier = modifier,
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(18.dp),
             colors = CardDefaults.cardColors(containerColor = containerColor),
-            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+            elevation = CardDefaults.cardElevation(defaultElevation = elevation),
             border = borderStroke,
         ) { content() }
     }
@@ -686,7 +687,7 @@ fun QahwaDivider(modifier: Modifier = Modifier) {
     HorizontalDivider(modifier = modifier, color = QahwaTheme.colors.divider, thickness = 1.dp)
 }
 
-// ── Currency Text (Centimes & Double Overloads) ──────────────────────────────
+// ── Currency Text (Centimes) ─────────────────────────────────────────────────
 
 @Composable
 fun QahwaCurrencyText(
@@ -698,23 +699,6 @@ fun QahwaCurrencyText(
 ) {
     Text(
         text = formatMad(centimes),
-        style = style.copy(fontFeatureSettings = "tnum"),
-        color = color,
-        fontWeight = fontWeight,
-        modifier = modifier,
-    )
-}
-
-@Composable
-fun QahwaCurrencyText(
-    amount: Double,
-    modifier: Modifier = Modifier,
-    style: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.titleMedium,
-    color: Color = QahwaTheme.colors.textPrimary,
-    fontWeight: FontWeight = FontWeight.Bold,
-) {
-    Text(
-        text = stringResource(R.string.currency_format, amount),
         style = style.copy(fontFeatureSettings = "tnum"),
         color = color,
         fontWeight = fontWeight,

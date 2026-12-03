@@ -160,12 +160,40 @@ fun HomeScreen(
                                     ),
                                     color = BrandAmberGold,
                                 )
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = today,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = BrandCream.copy(alpha = 0.78f),
-                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                // Live Shift Status Pill (Stitch Luxury POS Enhancement)
+                                val shiftActive = activeShift != null
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = if (shiftActive) {
+                                        BrandAmberGold.copy(alpha = 0.22f)
+                                    } else {
+                                        BrandCream.copy(alpha = 0.12f)
+                                    },
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (shiftActive) BrandAmberGold.copy(alpha = 0.55f) else BrandCream.copy(alpha = 0.2f),
+                                    ),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(7.dp)
+                                                .clip(CircleShape)
+                                                .background(if (shiftActive) BrandAmberGold else BrandCream.copy(alpha = 0.55f)),
+                                        )
+                                        Text(
+                                            text = activeShift?.staffName ?: today,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = BrandCream,
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -203,23 +231,28 @@ fun HomeScreen(
                 QahwaLowStockWarning(count = uiState.lowStockCount)
             }
 
-            // ── Quick Actions ─────────────────────────────────────────────────
+            // ── Quick Actions (2-column tactile counter POS layout) ───────────
             QahwaSectionHeader(title = stringResource(R.string.quick_actions))
 
-            QahwaPrimaryButton(
-                text = stringResource(R.string.new_order),
-                onClick = onNewOrder,
-                enabled = activeShift != null,
-                leadingIcon = Icons.Default.Add,
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-            )
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                QahwaPrimaryButton(
+                    text = stringResource(R.string.new_order),
+                    onClick = onNewOrder,
+                    enabled = activeShift != null,
+                    leadingIcon = Icons.Default.Add,
+                    modifier = Modifier.weight(1f),
+                )
 
-            QahwaSecondaryButton(
-                text = stringResource(R.string.loyalty_title),
-                onClick = onLoyalty,
-                leadingIcon = Icons.Default.CardGiftcard,
-                modifier = Modifier.fillMaxWidth(),
-            )
+                QahwaSecondaryButton(
+                    text = stringResource(R.string.loyalty_title),
+                    onClick = onLoyalty,
+                    leadingIcon = Icons.Default.CardGiftcard,
+                    modifier = Modifier.weight(1f),
+                )
+            }
         }
     }
 }

@@ -14,8 +14,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Login
 import androidx.compose.material.icons.filled.CloudSync
-import androidx.compose.material.icons.filled.Login
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -263,7 +263,7 @@ fun CloudAuthScreen(
                                     else viewModel.signIn(email, password)
                                 },
                                 enabled = canSubmit,
-                                leadingIcon = if (isSignUp) Icons.Default.PersonAdd else Icons.Default.Login,
+                                leadingIcon = if (isSignUp) Icons.Default.PersonAdd else Icons.AutoMirrored.Filled.Login,
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         }

@@ -1,17 +1,13 @@
 package com.example.qahwamanager.notifications
 
-import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.content.res.Configuration
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
 import com.example.qahwamanager.MainActivity
 import com.example.qahwamanager.R
 import com.example.qahwamanager.data.model.InventoryItem
@@ -59,15 +55,9 @@ object LowStockNotifier {
             return false
         }
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val granted = ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.POST_NOTIFICATIONS,
-            ) == PackageManager.PERMISSION_GRANTED
-            if (!granted) return false
-        }
+        if (!NotificationContextHelper.hasPostNotificationPermission(context)) return false
 
-        val localizedContext = createLocalizedContext(context)
+        val localizedContext = NotificationContextHelper.createLocalizedContext(context)
         val locale = Locale.forLanguageTag(AppLocaleManager.getSavedLanguage(context))
         ensureChannel(localizedContext)
 
@@ -115,14 +105,5 @@ object LowStockNotifier {
             val manager = context.getSystemService(NotificationManager::class.java)
             manager?.createNotificationChannel(channel)
         }
-    }
-
-    private fun createLocalizedContext(context: Context): Context {
-        val lang = AppLocaleManager.getSavedLanguage(context)
-        val locale = Locale.forLanguageTag(lang)
-        val config = Configuration(context.resources.configuration)
-        config.setLocale(locale)
-        config.setLayoutDirection(locale)
-        return context.createConfigurationContext(config)
     }
 }

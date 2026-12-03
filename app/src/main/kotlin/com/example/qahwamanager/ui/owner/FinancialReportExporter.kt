@@ -143,89 +143,6 @@ object FinancialReportExporter {
         }
     }
 
-    fun buildPrintableHtml(report: PeriodExportData, cafeName: String): String {
-        val dateFmt = SimpleDateFormat("dd MMM yyyy · HH:mm", Locale.getDefault())
-        val shiftRows = if (report.shifts.isEmpty()) {
-            """<tr><td colspan="6" style="text-align:center;color:#666;">—</td></tr>"""
-        } else {
-            report.shifts.joinToString("") { row ->
-                val badge = if (row.isManualEntry) "Manual" else "POS"
-                val counted = row.countedCentimes?.let { "${formatMadPlain(it)} MAD" } ?: "—"
-                """
-                <tr>
-                  <td>${escapeHtml(dateFmt.format(Date(row.startedAt)))}</td>
-                  <td>${escapeHtml(row.slot.name)}</td>
-                  <td>${escapeHtml(row.staffName)}</td>
-                  <td>$badge</td>
-                  <td class="num">${formatMadPlain(row.grossCentimes)} MAD</td>
-                  <td class="num">$counted</td>
-                </tr>
-                """.trimIndent()
-            }
-        }
-        val spendingRows = if (report.spendings.isEmpty()) {
-            """<tr><td colspan="4" style="text-align:center;color:#666;">—</td></tr>"""
-        } else {
-            report.spendings.joinToString("") { s ->
-                val scope = if (s.shiftId != null) "Shift #${s.shiftId}" else "General"
-                """
-                <tr>
-                  <td>${escapeHtml(dateFmt.format(Date(s.spentAt)))}</td>
-                  <td>${escapeHtml(s.title)}</td>
-                  <td>$scope</td>
-                  <td class="num neg">-${formatMadPlain(s.amountCentimes)} MAD</td>
-                </tr>
-                """.trimIndent()
-            }
-        }
-        return """
-            <!DOCTYPE html>
-            <html>
-            <head>
-              <meta charset="UTF-8" />
-              <style>
-                @page { size: A4; margin: 12mm; }
-                body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #143023; font-size: 10pt; }
-                .header { background: #143023; color: #FAF6F0; padding: 16px 20px; border-radius: 12px; border-bottom: 4px solid #D4A359; margin-bottom: 14px; }
-                .header h1 { margin: 0 0 4px 0; font-size: 16pt; }
-                .header p { margin: 0; font-size: 10pt; color: #D4A359; font-weight: 600; }
-                .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
-                .kpi { border: 1px solid #D8CFC2; border-left: 4px solid #D4A359; border-radius: 8px; padding: 10px 12px; background: #FAF6F0; }
-                .kpi .lbl { font-size: 8.5pt; color: #52665C; text-transform: uppercase; font-weight: 700; }
-                .kpi .val { font-size: 13pt; font-weight: 800; margin-top: 2px; }
-                h2 { font-size: 11.5pt; margin: 14px 0 6px 0; border-bottom: 1.5px solid #D4A359; padding-bottom: 3px; }
-                table { width: 100%; border-collapse: collapse; font-size: 9pt; }
-                th, td { border: 1px solid #D8CFC2; padding: 6px 8px; text-align: left; }
-                th { background: #FAF6F0; font-weight: 700; }
-                .num { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
-                .neg { color: #B4412C; }
-              </style>
-            </head>
-            <body>
-              <div class="header">
-                <h1>${escapeHtml(cafeName)} — Financial Statement</h1>
-                <p>${escapeHtml(report.periodTitle)}</p>
-              </div>
-              <div class="kpis">
-                <div class="kpi"><div class="lbl">Gross Earnings</div><div class="val">${formatMadPlain(report.grossCentimes)} MAD</div></div>
-                <div class="kpi"><div class="lbl">Total Spendings</div><div class="val neg">-${formatMadPlain(report.spendingsCentimes)} MAD</div></div>
-                <div class="kpi"><div class="lbl">Net Profit</div><div class="val">${formatMadPlain(report.netCentimes)} MAD</div></div>
-              </div>
-              <h2>Earnings by Shift (${report.shifts.size})</h2>
-              <table>
-                <thead><tr><th>Date</th><th>Slot</th><th>Waiter</th><th>Source</th><th class="num">Gross</th><th class="num">Counted</th></tr></thead>
-                <tbody>$shiftRows</tbody>
-              </table>
-              <h2>Spendings &amp; Expenses (${report.spendings.size})</h2>
-              <table>
-                <thead><tr><th>Date</th><th>Reason</th><th>Scope</th><th class="num">Amount</th></tr></thead>
-                <tbody>$spendingRows</tbody>
-              </table>
-            </body>
-            </html>
-        """.trimIndent()
-    }
-
     /**
      * Generates a real multi-page A4 `.pdf` file natively via [PdfDocument] and opens Android's
      * Share Sheet (`application/pdf`) so the owner can save, print, or send it on WhatsApp/Email.
@@ -489,10 +406,4 @@ object FinancialReportExporter {
             escaped
         }
     }
-
-    private fun escapeHtml(raw: String): String = raw
-        .replace("&", "&amp;")
-        .replace("<", "&lt;")
-        .replace(">", "&gt;")
-        .replace("\"", "&quot;")
 }

@@ -632,125 +632,43 @@ private fun DailyEarningsChartCard(days: List<DailyEarning>) {
     }
 }
 
+private data class PeriodLedgerEntry(
+    val label: String,
+    val grossCentimes: Long,
+    val netCentimes: Long,
+    val spendingsCentimes: Long,
+    val averagePerShiftCentimes: Long,
+    val shiftCount: Int,
+    val changePercent: Int?,
+    val onExport: () -> Unit,
+)
+
 @Composable
 private fun WeeklyEarningsCard(
     weeks: List<WeeklyEarning>,
     onExportWeek: (WeeklyEarning, String) -> Unit,
 ) {
-    val qColors = QahwaTheme.colors
     val rangeFormat = rememberDateFormat("d MMM")
-    val maxTotal = weeks.maxOfOrNull { it.totalCentimes }?.coerceAtLeast(1L) ?: 1L
-
-    QahwaCard(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            weeks.forEachIndexed { index, week ->
-                if (index > 0) QahwaDivider()
-                val isBest = week.totalCentimes == maxTotal && weeks.size > 1
-                val ratio = (week.totalCentimes.toFloat() / maxTotal.toFloat()).coerceIn(0.05f, 1f)
-                val rangeText = "${rangeFormat.format(Date(week.weekStartMillis))} – ${rangeFormat.format(Date(week.weekEndMillis))}"
-
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                Text(
-                                    text = rangeText,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = qColors.textPrimary,
-                                )
-                                if (isBest) {
-                                    Surface(
-                                        shape = RoundedCornerShape(6.dp),
-                                        color = BrandAmberGold.copy(alpha = 0.18f),
-                                    ) {
-                                        Text(
-                                            text = stringResource(R.string.best_week),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = if (qColors.isDark) BrandAmberGold else qColors.primaryAccent,
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                        )
-                                    }
-                                }
-                            }
-                            Text(
-                                text = pluralStringResource(R.plurals.shifts_count, week.shiftCount, week.shiftCount) +
-                                    " · " + stringResource(R.string.avg_short, formatMad(week.averagePerShiftCentimes)) +
-                                    if (week.spendingsCentimes > 0L) {
-                                        " · " + stringResource(R.string.spendings_short, formatMad(week.spendingsCentimes))
-                                    } else "",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = qColors.textSecondary,
-                            )
-                        }
-
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(horizontalAlignment = Alignment.End) {
-                                QahwaCurrencyText(
-                                    centimes = week.netCentimes,
-                                    color = if (isBest) BrandAmberGold else qColors.primaryAccent,
-                                    style = MaterialTheme.typography.titleMedium,
-                                )
-                                week.changePercent?.let { pct ->
-                                    val positive = pct >= 0
-                                    val label = if (positive) "+$pct%" else "$pct%"
-                                    Text(
-                                        text = stringResource(R.string.vs_prev_week, label),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = if (positive) qColors.success else qColors.warning,
-                                    )
-                                }
-                            }
-                            IconButton(
-                                onClick = { onExportWeek(week, rangeText) },
-                                modifier = Modifier.size(48.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Share,
-                                    contentDescription = stringResource(R.string.export_report),
-                                    tint = qColors.primaryAccent,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            }
-                        }
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(6.dp)
-                            .clip(RoundedCornerShape(3.dp))
-                            .background(qColors.elevatedSurface),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth(ratio)
-                                .fillMaxHeight()
-                                .clip(RoundedCornerShape(3.dp))
-                                .background(if (isBest) BrandAmberGold else qColors.primaryAccent),
-                        )
-                    }
-                }
-            }
+    val entries = remember(weeks, rangeFormat) {
+        weeks.map { week ->
+            val rangeText = "${rangeFormat.format(Date(week.weekStartMillis))} – ${rangeFormat.format(Date(week.weekEndMillis))}"
+            PeriodLedgerEntry(
+                label = rangeText,
+                grossCentimes = week.totalCentimes,
+                netCentimes = week.netCentimes,
+                spendingsCentimes = week.spendingsCentimes,
+                averagePerShiftCentimes = week.averagePerShiftCentimes,
+                shiftCount = week.shiftCount,
+                changePercent = week.changePercent,
+                onExport = { onExportWeek(week, rangeText) },
+            )
         }
     }
+    PeriodLedgerCard(
+        entries = entries,
+        bestBadgeRes = R.string.best_week,
+        vsPrevRes = R.string.vs_prev_week,
+    )
 }
 
 @Composable
@@ -758,9 +676,37 @@ private fun MonthlyEarningsCard(
     months: List<MonthlyEarning>,
     onExportMonth: (MonthlyEarning, String) -> Unit,
 ) {
-    val qColors = QahwaTheme.colors
     val monthFormat = rememberDateFormat("MMMM yyyy")
-    val maxTotal = months.maxOfOrNull { it.totalCentimes }?.coerceAtLeast(1L) ?: 1L
+    val entries = remember(months, monthFormat) {
+        months.map { month ->
+            val monthLabel = monthFormat.format(Date(month.monthStartMillis))
+            PeriodLedgerEntry(
+                label = monthLabel,
+                grossCentimes = month.totalCentimes,
+                netCentimes = month.netCentimes,
+                spendingsCentimes = month.spendingsCentimes,
+                averagePerShiftCentimes = month.averagePerShiftCentimes,
+                shiftCount = month.shiftCount,
+                changePercent = month.changePercent,
+                onExport = { onExportMonth(month, monthLabel) },
+            )
+        }
+    }
+    PeriodLedgerCard(
+        entries = entries,
+        bestBadgeRes = R.string.best_month,
+        vsPrevRes = R.string.vs_prev_month,
+    )
+}
+
+@Composable
+private fun PeriodLedgerCard(
+    entries: List<PeriodLedgerEntry>,
+    bestBadgeRes: Int,
+    vsPrevRes: Int,
+) {
+    val qColors = QahwaTheme.colors
+    val maxTotal = entries.maxOfOrNull { it.grossCentimes }?.coerceAtLeast(1L) ?: 1L
 
     QahwaCard(modifier = Modifier.fillMaxWidth()) {
         Column(
@@ -769,11 +715,10 @@ private fun MonthlyEarningsCard(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            months.forEachIndexed { index, month ->
+            entries.forEachIndexed { index, entry ->
                 if (index > 0) QahwaDivider()
-                val isBest = month.totalCentimes == maxTotal && months.size > 1
-                val ratio = (month.totalCentimes.toFloat() / maxTotal.toFloat()).coerceIn(0.05f, 1f)
-                val monthLabel = monthFormat.format(Date(month.monthStartMillis))
+                val isBest = entry.grossCentimes == maxTotal && entries.size > 1
+                val ratio = (entry.grossCentimes.toFloat() / maxTotal.toFloat()).coerceIn(0.05f, 1f)
 
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(
@@ -790,7 +735,7 @@ private fun MonthlyEarningsCard(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 Text(
-                                    text = monthLabel,
+                                    text = entry.label,
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.SemiBold,
                                     color = qColors.textPrimary,
@@ -801,7 +746,7 @@ private fun MonthlyEarningsCard(
                                         color = BrandAmberGold.copy(alpha = 0.18f),
                                     ) {
                                         Text(
-                                            text = stringResource(R.string.best_month),
+                                            text = stringResource(bestBadgeRes),
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.SemiBold,
                                             color = if (qColors.isDark) BrandAmberGold else qColors.primaryAccent,
@@ -811,10 +756,10 @@ private fun MonthlyEarningsCard(
                                 }
                             }
                             Text(
-                                text = pluralStringResource(R.plurals.shifts_count, month.shiftCount, month.shiftCount) +
-                                    " · " + stringResource(R.string.avg_short, formatMad(month.averagePerShiftCentimes)) +
-                                    if (month.spendingsCentimes > 0L) {
-                                        " · " + stringResource(R.string.spendings_short, formatMad(month.spendingsCentimes))
+                                text = pluralStringResource(R.plurals.shifts_count, entry.shiftCount, entry.shiftCount) +
+                                    " · " + stringResource(R.string.avg_short, formatMad(entry.averagePerShiftCentimes)) +
+                                    if (entry.spendingsCentimes > 0L) {
+                                        " · " + stringResource(R.string.spendings_short, formatMad(entry.spendingsCentimes))
                                     } else "",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = qColors.textSecondary,
@@ -824,15 +769,15 @@ private fun MonthlyEarningsCard(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(horizontalAlignment = Alignment.End) {
                                 QahwaCurrencyText(
-                                    centimes = month.netCentimes,
+                                    centimes = entry.netCentimes,
                                     color = if (isBest) BrandAmberGold else qColors.primaryAccent,
                                     style = MaterialTheme.typography.titleMedium,
                                 )
-                                month.changePercent?.let { pct ->
+                                entry.changePercent?.let { pct ->
                                     val positive = pct >= 0
                                     val label = if (positive) "+$pct%" else "$pct%"
                                     Text(
-                                        text = stringResource(R.string.vs_prev_month, label),
+                                        text = stringResource(vsPrevRes, label),
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.SemiBold,
                                         color = if (positive) qColors.success else qColors.warning,
@@ -840,7 +785,7 @@ private fun MonthlyEarningsCard(
                                 }
                             }
                             IconButton(
-                                onClick = { onExportMonth(month, monthLabel) },
+                                onClick = entry.onExport,
                                 modifier = Modifier.size(48.dp),
                             ) {
                                 Icon(

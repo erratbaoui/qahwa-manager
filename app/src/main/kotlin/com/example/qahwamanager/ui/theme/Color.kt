@@ -66,19 +66,4 @@ val ErrorRed             = Color(0xFFB85448)
 val ErrorRedDarkMode     = Color(0xFFEB8A7E)
 val ErrorContainer       = Color(0xFFF8E2DF)
 val ErrorContainerDark   = Color(0xFF422320)
-
-// ── Legacy / Shared aliases mapped to Light brand tokens ─────────────────────
-val BackgroundMain       = LightBackground
-val BackgroundCard       = LightSurface
-val PrimaryGreen         = BrandForest
-val PrimaryDark          = BrandForestDeep
-val PrimaryContainer     = LightPrimaryContainer
-val SecondaryBeige       = BrandAmberGold
-val SecondaryContainer   = LightSecondaryContainer
-val TextMain             = LightTextMain
-val TextSecondary        = LightTextSecondary
-val DividerColor         = LightDivider
-val SurfaceVariant       = LightSurfaceVariant
-val OutlineColor         = LightOutline
 val White                = Color(0xFFFFFFFF)
-val Black                = Color(0xFF000000)

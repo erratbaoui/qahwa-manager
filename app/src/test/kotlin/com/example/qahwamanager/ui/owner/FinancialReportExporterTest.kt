@@ -104,11 +104,8 @@ class FinancialReportExporterTest {
         assertTrue(csv.contains("Net Profit (Gross - All Spendings) (MAD),440.00"))
         assertTrue(csv.contains("Net Profit Margin (%),88%"))
         assertTrue(csv.contains("\"Milk, Mint & Sugar\""))
-
-        val html = FinancialReportExporter.buildPrintableHtml(report, "Café C Martinéz")
-        assertTrue(html.contains("500.00 MAD"))
-        assertTrue(html.contains("-60.00 MAD"))
-        assertTrue(html.contains("440.00 MAD"))
-        assertTrue(html.contains("Milk, Mint &amp; Sugar"))
+        assertEquals(88, report.profitMarginPercent)
+        assertEquals(0L, report.shiftLinkedSpendingsCentimes)
+        assertEquals(6_000L, report.generalSpendingsCentimes)
     }
 }
