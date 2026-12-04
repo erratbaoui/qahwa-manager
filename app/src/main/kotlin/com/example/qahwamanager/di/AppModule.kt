@@ -14,6 +14,8 @@ import com.example.qahwamanager.data.db.SpendingDao
 import com.example.qahwamanager.data.db.StaffDao
 import com.example.qahwamanager.data.time.Clock
 import com.example.qahwamanager.data.time.SystemClock
+import com.example.qahwamanager.notifications.AndroidShiftEndReminderTrigger
+import com.example.qahwamanager.notifications.ShiftEndReminderTrigger
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -65,6 +67,11 @@ object AppModule {
 
     @Provides
     fun provideClock(): Clock = SystemClock
+
+    @Provides
+    @Singleton
+    fun provideShiftEndReminderTrigger(@ApplicationContext context: Context): ShiftEndReminderTrigger =
+        AndroidShiftEndReminderTrigger(context.applicationContext)
 
     @Provides
     @HashingDispatcher

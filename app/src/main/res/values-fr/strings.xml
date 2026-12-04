@@ -332,6 +332,11 @@
     <string name="rotation_preview_day1">Jour 1 : %1$s (%2$s–%3$s) · %4$s (%5$s–%6$s)</string>
     <string name="rotation_preview_day2">Jour 2 : %1$s (%2$s–%3$s) · %4$s (%5$s–%6$s)</string>
     <string name="generate_schedule">Générer le planning</string>
+    <string name="shift_end_reminder_channel">Rappels de fin de service</string>
+    <string name="shift_end_reminder_title">Service terminé — Ajoutez recettes &amp; dépenses</string>
+    <string name="shift_end_reminder_body_now">Le service de %1$s (%2$s) est terminé. Pensez à enregistrer les recettes et dépenses.</string>
+    <string name="shift_end_reminder_body_hourly">Le service de %1$s (%2$s) s\'est terminé il y a %3$dh. Rappel : ajoutez les recettes et dépenses.</string>
+    <string name="shift_end_reminder_mark_done">Terminé</string>
     <plurals name="shifts_count">
         <item quantity="one">%d service</item>
         <item quantity="many">%d services</item>

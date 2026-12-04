@@ -344,6 +344,11 @@
     <string name="rotation_preview_day1">اليوم 1: %1$s (%2$s–%3$s) · %4$s (%5$s–%6$s)</string>
     <string name="rotation_preview_day2">اليوم 2: %1$s (%2$s–%3$s) · %4$s (%5$s–%6$s)</string>
     <string name="generate_schedule">إنشاء الجدول</string>
+    <string name="shift_end_reminder_channel">تذكيرات مداخيل نهاية الوردية</string>
+    <string name="shift_end_reminder_title">انتهت الوردية — أضف المداخيل والمصاريف</string>
+    <string name="shift_end_reminder_body_now">انتهت وردية %1$s (%2$s). لا تنسَ تسجيل مداخيل ومصاريف الوردية.</string>
+    <string name="shift_end_reminder_body_hourly">انتهت وردية %1$s (%2$s) منذ %3$d ساعة. تذكير بتسجيل المداخيل والمصاريف.</string>
+    <string name="shift_end_reminder_mark_done">تم التسجيل</string>
     <plurals name="shifts_count">
         <item quantity="zero">%d وردية</item>
         <item quantity="one">وردية واحدة</item>

@@ -22,6 +22,7 @@ import com.example.qahwamanager.data.model.Staff
 import com.example.qahwamanager.notifications.CoOwnerAlert
 import com.example.qahwamanager.notifications.CoOwnerAlertNotifier
 import com.example.qahwamanager.notifications.CoOwnerAlertType
+import com.example.qahwamanager.notifications.ShiftEndReminderScheduler
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.DocumentChange
 import com.google.firebase.firestore.FirebaseFirestore
@@ -223,6 +224,7 @@ class FirestoreSyncEngine @Inject constructor(
                             .filter { it.remoteId !in remoteIds }
                             .forEach { pushShift(it.id) }
                     }
+                    ShiftEndReminderScheduler.ensureScheduledAndCheckNow(appContext)
                 }
             }
         }
@@ -377,6 +379,7 @@ class FirestoreSyncEngine @Inject constructor(
                             .filter { it.remoteId !in remoteIds }
                             .forEach { pushShiftSchedule(it.id) }
                     }
+                    ShiftEndReminderScheduler.ensureScheduledAndCheckNow(appContext)
                 }
             }
         }

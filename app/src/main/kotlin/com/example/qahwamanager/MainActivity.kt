@@ -40,6 +40,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.example.qahwamanager.notifications.CoOwnerAlertPoller
 import com.example.qahwamanager.notifications.LowStockScheduler
+import com.example.qahwamanager.notifications.ShiftEndReminderScheduler
 import com.example.qahwamanager.security.OwnerSession
 import com.example.qahwamanager.ui.common.AppLocaleManager
 import com.example.qahwamanager.ui.common.AppThemeManager
@@ -71,6 +72,7 @@ class MainActivity : AppCompatActivity() {
         if (granted) {
             LowStockScheduler.ensureScheduledAndCheckIfDue(this)
             CoOwnerAlertPoller.schedulePeriodicSync(this)
+            ShiftEndReminderScheduler.ensureScheduledAndCheckNow(this)
         }
     }
 
@@ -193,12 +195,15 @@ class MainActivity : AppCompatActivity() {
             ) == PackageManager.PERMISSION_GRANTED
             if (granted) {
                 LowStockScheduler.ensureScheduledAndCheckIfDue(this)
+                ShiftEndReminderScheduler.ensureScheduledAndCheckNow(this)
             } else {
                 LowStockScheduler.scheduleBiHourlyCheck(this)
+                ShiftEndReminderScheduler.schedulePeriodicSafetyNet(this)
                 notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
         } else {
             LowStockScheduler.ensureScheduledAndCheckIfDue(this)
+            ShiftEndReminderScheduler.ensureScheduledAndCheckNow(this)
         }
     }
 }

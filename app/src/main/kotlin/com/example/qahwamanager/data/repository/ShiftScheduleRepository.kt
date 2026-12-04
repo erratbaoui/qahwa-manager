@@ -6,6 +6,8 @@ import com.example.qahwamanager.data.db.ShiftScheduleDao
 import com.example.qahwamanager.data.model.ShiftScheduleEntry
 import com.example.qahwamanager.data.model.ShiftScheduleWithStaff
 import com.example.qahwamanager.data.time.Clock
+import com.example.qahwamanager.notifications.NoOpShiftEndReminderTrigger
+import com.example.qahwamanager.notifications.ShiftEndReminderTrigger
 import kotlinx.coroutines.flow.Flow
 import java.util.Calendar
 import java.util.Locale
@@ -18,6 +20,7 @@ class ShiftScheduleRepository @Inject constructor(
     private val scheduleDao: ShiftScheduleDao,
     private val clock: Clock,
     private val syncPublisher: SyncPublisher = NoOpSyncPublisher,
+    private val reminderTrigger: ShiftEndReminderTrigger = NoOpShiftEndReminderTrigger,
 ) {
     fun observeForDate(dateKey: String): Flow<List<ShiftScheduleWithStaff>> =
         scheduleDao.observeForDate(dateKey)
@@ -32,6 +35,24 @@ class ShiftScheduleRepository @Inject constructor(
         startTime: String,
         endTime: String,
         note: String = "",
+    ): Long = addScheduleInternal(
+        staffId = staffId,
+        dateKey = dateKey,
+        isFixedDaily = isFixedDaily,
+        startTime = startTime,
+        endTime = endTime,
+        note = note,
+        refreshReminders = true,
+    )
+
+    private suspend fun addScheduleInternal(
+        staffId: Long,
+        dateKey: String,
+        isFixedDaily: Boolean,
+        startTime: String,
+        endTime: String,
+        note: String = "",
+        refreshReminders: Boolean,
     ): Long {
         val cleanStart = normalizeTime(startTime)
         val cleanEnd = normalizeTime(endTime)
@@ -53,6 +74,7 @@ class ShiftScheduleRepository @Inject constructor(
         )
         val id = scheduleDao.insert(entry)
         syncPublisher.pushShiftSchedule(id)
+        if (refreshReminders) reminderTrigger.refresh()
         return id
     }
 
@@ -87,6 +109,7 @@ class ShiftScheduleRepository @Inject constructor(
         )
         scheduleDao.update(updated)
         syncPublisher.pushShiftSchedule(id)
+        reminderTrigger.refresh()
         return true
     }
 
@@ -151,25 +174,28 @@ class ShiftScheduleRepository @Inject constructor(
             val morningPerson = if (dayIndex % 2 == 0) morningStaffId else afternoonStaffId
             val afternoonPerson = if (dayIndex % 2 == 0) afternoonStaffId else morningStaffId
 
-            addSchedule(
+            addScheduleInternal(
                 staffId = morningPerson,
                 dateKey = dateKey,
                 isFixedDaily = false,
                 startTime = cleanMorningStart,
                 endTime = cleanMorningEnd,
+                refreshReminders = false,
             )
             createdCount++
             if (afternoonPerson != morningPerson) {
-                addSchedule(
+                addScheduleInternal(
                     staffId = afternoonPerson,
                     dateKey = dateKey,
                     isFixedDaily = false,
                     startTime = cleanAfternoonStart,
                     endTime = cleanAfternoonEnd,
+                    refreshReminders = false,
                 )
                 createdCount++
             }
         }
+        reminderTrigger.refresh()
         return createdCount
     }
 
@@ -178,6 +204,7 @@ class ShiftScheduleRepository @Inject constructor(
         val tombstoned = existing.copy(isDeleted = true, updatedAt = clock.nowMillis())
         scheduleDao.update(tombstoned)
         syncPublisher.pushShiftSchedule(id)
+        reminderTrigger.refresh()
     }
 
     companion object {

@@ -13,6 +13,8 @@ import com.example.qahwamanager.data.model.ShiftWithStaff
 import com.example.qahwamanager.data.model.Spending
 import com.example.qahwamanager.data.time.Clock
 import com.example.qahwamanager.notifications.CoOwnerAlertType
+import com.example.qahwamanager.notifications.NoOpShiftEndReminderTrigger
+import com.example.qahwamanager.notifications.ShiftEndReminderTrigger
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import javax.inject.Inject
@@ -39,6 +41,7 @@ class ShiftRepository @Inject constructor(
     private val clock: Clock,
     private val syncPublisher: SyncPublisher = NoOpSyncPublisher,
     private val spendingDao: SpendingDao = EmptySpendingDao,
+    private val reminderTrigger: ShiftEndReminderTrigger = NoOpShiftEndReminderTrigger,
 ) {
     fun observeActive(): Flow<ShiftWithStaff?> = shiftDao.observeActive()
 
@@ -57,7 +60,10 @@ class ShiftRepository @Inject constructor(
     /** Ends the active shift, optionally recording the cash handed over ([countedCentimes]). Returns its id, or null if none was active. */
     suspend fun endActive(countedCentimes: Long? = null): Long? {
         val id = shiftDao.endActiveShift(clock.nowMillis(), takeover = false, countedCentimes = countedCentimes)
-        if (id != null) syncPublisher.pushShift(id)
+        if (id != null) {
+            syncPublisher.pushShift(id)
+            reminderTrigger.refresh()
+        }
         return id
     }
 
@@ -67,6 +73,7 @@ class ShiftRepository @Inject constructor(
         val newId = shiftDao.takeOver(newStaffId, clock.nowMillis())
         if (previousId != null) syncPublisher.pushShift(previousId)
         syncPublisher.pushShift(newId)
+        reminderTrigger.refresh()
         return newId
     }
 
@@ -80,6 +87,7 @@ class ShiftRepository @Inject constructor(
                 title = "Shift #$shiftId",
                 amountCentimes = countedCentimes,
             )
+            reminderTrigger.refresh()
         }
         return settled
     }
@@ -111,13 +119,17 @@ class ShiftRepository @Inject constructor(
             title = "Past Shift",
             amountCentimes = amountCentimes,
         )
+        reminderTrigger.refresh()
         return id
     }
 
     /** Soft-deletes a manually entered past earnings shift. Returns true if deleted. */
     suspend fun deletePastShift(shiftId: Long): Boolean {
         val deleted = shiftDao.softDeleteManualShift(shiftId, clock.nowMillis()) == 1
-        if (deleted) syncPublisher.pushShift(shiftId)
+        if (deleted) {
+            syncPublisher.pushShift(shiftId)
+            reminderTrigger.refresh()
+        }
         return deleted
     }
 

@@ -328,6 +328,11 @@
     <string name="rotation_preview_day1">Day 1: %1$s (%2$s–%3$s) · %4$s (%5$s–%6$s)</string>
     <string name="rotation_preview_day2">Day 2: %1$s (%2$s–%3$s) · %4$s (%5$s–%6$s)</string>
     <string name="generate_schedule">Generate Schedule</string>
+    <string name="shift_end_reminder_channel">Shift-End Earnings Reminders</string>
+    <string name="shift_end_reminder_title">Shift Ended — Add Earnings &amp; Spendings</string>
+    <string name="shift_end_reminder_body_now">%1$s\'s shift (%2$s) has ended. Remember to add the shift earnings and spendings.</string>
+    <string name="shift_end_reminder_body_hourly">%1$s\'s shift (%2$s) ended %3$dh ago. Reminder to record the shift earnings and spendings.</string>
+    <string name="shift_end_reminder_mark_done">Mark Done</string>
     <plurals name="shifts_count">
         <item quantity="one">%d shift</item>
         <item quantity="other">%d shifts</item>
