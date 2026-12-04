@@ -132,9 +132,10 @@ dependencies {
   implementation(libs.kotlinx.coroutines.android)
   implementation(libs.kotlinx.coroutines.play.services)
 
-  // Firebase (Auth + Cloud Firestore) & Google Code Scanner
+  // Firebase (Auth + Cloud Firestore) & Google Code Scanner & WorkManager
   implementation(platform(libs.firebase.bom))
   implementation(libs.firebase.auth)
   implementation(libs.firebase.firestore)
   implementation(libs.play.services.code.scanner)
+  implementation(libs.androidx.work.runtime.ktx)
 }

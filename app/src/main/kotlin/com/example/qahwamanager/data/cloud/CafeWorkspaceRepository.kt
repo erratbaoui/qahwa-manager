@@ -3,6 +3,7 @@ package com.example.qahwamanager.data.cloud
 import android.content.Context
 import com.example.qahwamanager.data.db.QahwaDatabase
 import com.example.qahwamanager.data.time.Clock
+import com.example.qahwamanager.notifications.CoOwnerAlertPoller
 import com.google.firebase.firestore.FirebaseFirestore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -30,14 +31,14 @@ data class CafeInvite(
 
 @Singleton
 class CafeWorkspaceRepository @Inject constructor(
-    @ApplicationContext context: Context,
+    @param:ApplicationContext private val appContext: Context,
     private val firestore: FirebaseFirestore,
     private val authRepository: CloudAuthRepository,
     private val database: QahwaDatabase,
     private val syncEngine: FirestoreSyncEngine,
     private val clock: Clock,
 ) {
-    private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     private val _activeCafe = MutableStateFlow(loadSavedWorkspace())
     val activeCafe: StateFlow<CafeWorkspace?> = _activeCafe.asStateFlow()
 
@@ -58,6 +59,11 @@ class CafeWorkspaceRepository @Inject constructor(
             }
         }.apply()
         _activeCafe.value = workspace
+        if (workspace != null) {
+            CoOwnerAlertPoller.schedulePeriodicSync(appContext)
+        } else {
+            CoOwnerAlertPoller.cancelPeriodicSync(appContext)
+        }
     }
 
     /** Looks up the signed-in user's linked café from `/users/{uid}` and caches it locally. */
@@ -228,5 +234,9 @@ class CafeWorkspaceRepository @Inject constructor(
         private const val KEY_CAFE_NAME = "cafe_name"
         private const val INVITE_TTL_MS = 24L * 60L * 60L * 1000L
         private const val INVITE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+
+        /** Reads the cached active café ID directly for background workers & broadcast receivers. */
+        fun getSavedCafeId(context: Context): String? =
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getString(KEY_CAFE_ID, null)
     }
 }

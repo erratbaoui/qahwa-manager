@@ -21,6 +21,7 @@ class LowStockAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         if (intent?.action == Intent.ACTION_BOOT_COMPLETED) {
             LowStockScheduler.scheduleBiHourlyCheck(context)
+            CoOwnerAlertPoller.schedulePeriodicSync(context)
         }
 
         val pendingResult = goAsync()
@@ -33,6 +34,7 @@ class LowStockAlarmReceiver : BroadcastReceiver() {
                     lowStockItems = lowStockItems,
                     force = intent?.action == ACTION_CHECK_LOW_STOCK,
                 )
+                runCatching { CoOwnerAlertPoller.pollNow(appContext) }
             } finally {
                 pendingResult.finish()
             }

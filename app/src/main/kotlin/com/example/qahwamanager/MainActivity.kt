@@ -38,6 +38,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.example.qahwamanager.notifications.CoOwnerAlertPoller
 import com.example.qahwamanager.notifications.LowStockScheduler
 import com.example.qahwamanager.security.OwnerSession
 import com.example.qahwamanager.ui.common.AppLocaleManager
@@ -69,6 +70,7 @@ class MainActivity : AppCompatActivity() {
     ) { granted ->
         if (granted) {
             LowStockScheduler.ensureScheduledAndCheckIfDue(this)
+            CoOwnerAlertPoller.schedulePeriodicSync(this)
         }
     }
 
