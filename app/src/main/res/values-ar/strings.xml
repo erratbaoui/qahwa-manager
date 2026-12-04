@@ -349,6 +349,15 @@
     <string name="shift_end_reminder_body_now">انتهت وردية %1$s (%2$s). لا تنسَ تسجيل مداخيل ومصاريف الوردية.</string>
     <string name="shift_end_reminder_body_hourly">انتهت وردية %1$s (%2$s) منذ %3$d ساعة. تذكير بتسجيل المداخيل والمصاريف.</string>
     <string name="shift_end_reminder_mark_done">تم التسجيل</string>
+    <string name="on_duty_now">في الخدمة الآن</string>
+    <string name="next_scheduled_shift">الوردية القادمة</string>
+    <string name="from_calendar_badge">من الجدول</string>
+    <string name="next_shift_summary">التالي: %1$s (%2$s)</string>
+    <string name="start_scheduled_shift">بدء وردية %1$s</string>
+    <string name="pick_someone_else">هل يعمل شخص آخر؟</string>
+    <string name="week_coverage_summary">%1$d / %2$d مغطاة</string>
+    <string name="open_slots_count">%1$d شاغرة</string>
+    <string name="assign_slot_cta">تعيين</string>
     <plurals name="shifts_count">
         <item quantity="zero">%d وردية</item>
         <item quantity="one">وردية واحدة</item>

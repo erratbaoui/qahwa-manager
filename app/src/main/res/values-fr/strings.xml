@@ -337,6 +337,15 @@
     <string name="shift_end_reminder_body_now">Le service de %1$s (%2$s) est terminé. Pensez à enregistrer les recettes et dépenses.</string>
     <string name="shift_end_reminder_body_hourly">Le service de %1$s (%2$s) s\'est terminé il y a %3$dh. Rappel : ajoutez les recettes et dépenses.</string>
     <string name="shift_end_reminder_mark_done">Terminé</string>
+    <string name="on_duty_now">En service maintenant</string>
+    <string name="next_scheduled_shift">Prochain service</string>
+    <string name="from_calendar_badge">Calendrier</string>
+    <string name="next_shift_summary">Suivant : %1$s (%2$s)</string>
+    <string name="start_scheduled_shift">Démarrer le service de %1$s</string>
+    <string name="pick_someone_else">Quelqu\'un d\'autre travaille ?</string>
+    <string name="week_coverage_summary">%1$d / %2$d couverts</string>
+    <string name="open_slots_count">%1$d libre</string>
+    <string name="assign_slot_cta">Assigner</string>
     <plurals name="shifts_count">
         <item quantity="one">%d service</item>
         <item quantity="many">%d services</item>

@@ -64,6 +64,7 @@ fun HomeScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val isOwnerMode by shiftViewModel.isOwnerMode.collectAsStateWithLifecycle()
     val activeShift by shiftViewModel.activeShift.collectAsStateWithLifecycle()
+    val scheduledStatus by shiftViewModel.scheduledStatus.collectAsStateWithLifecycle()
     val dateFormat = rememberDateFormat("EEEEdMMMMyyyy")
     val today = remember(dateFormat) { dateFormat.format(Date()) }
     val qColors = QahwaTheme.colors
@@ -159,8 +160,14 @@ fun HomeScreen(
                                     color = BrandAmberGold,
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
-                                // Live Shift Status Pill (Stitch Luxury POS Enhancement)
-                                val shiftActive = activeShift != null
+                                // Live Shift Status Pill (live shift or auto-detected from Shift Calendar)
+                                val calendarOnDuty = scheduledStatus.primaryOnDuty ?: scheduledStatus.allOnDuty.firstOrNull()
+                                val shiftActive = activeShift != null || calendarOnDuty != null
+                                val heroStatusText = when {
+                                    activeShift != null -> activeShift!!.staffName
+                                    calendarOnDuty != null -> "${calendarOnDuty.staffName} · ${calendarOnDuty.schedule.startTime}–${calendarOnDuty.schedule.endTime}"
+                                    else -> today
+                                }
                                 Surface(
                                     shape = RoundedCornerShape(999.dp),
                                     color = if (shiftActive) {
@@ -185,7 +192,7 @@ fun HomeScreen(
                                                 .background(if (shiftActive) BrandAmberGold else BrandCream.copy(alpha = 0.55f)),
                                         )
                                         Text(
-                                            text = activeShift?.staffName ?: today,
+                                            text = heroStatusText,
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.SemiBold,
                                             color = BrandCream,

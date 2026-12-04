@@ -8,9 +8,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -19,9 +21,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -29,14 +31,17 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AddCircleOutline
 import androidx.compose.material.icons.filled.Autorenew
 import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.CalendarViewWeek
+import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.NightsStay
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Today
+import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -66,7 +71,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -81,12 +88,13 @@ import com.example.qahwamanager.ui.common.QahwaCard
 import com.example.qahwamanager.ui.common.QahwaDivider
 import com.example.qahwamanager.ui.common.QahwaEmptyState
 import com.example.qahwamanager.ui.common.QahwaPageHeader
-import com.example.qahwamanager.ui.common.QahwaPrimaryButton
-import com.example.qahwamanager.ui.common.QahwaSecondaryButton
 import com.example.qahwamanager.ui.common.QahwaSectionHeader
 import com.example.qahwamanager.ui.common.QahwaTextField
 import com.example.qahwamanager.ui.common.roleLabel
 import com.example.qahwamanager.ui.theme.BrandAmberGold
+import com.example.qahwamanager.ui.theme.BrandCream
+import com.example.qahwamanager.ui.theme.BrandForestDeep
+import com.example.qahwamanager.ui.theme.BrandForest
 import com.example.qahwamanager.ui.theme.BrandForestLight
 import com.example.qahwamanager.ui.theme.QahwaTheme
 import java.text.SimpleDateFormat
@@ -117,8 +125,15 @@ fun ShiftScheduleScreen(
     var showAutoFillDialog by rememberSaveable { mutableStateOf(false) }
     var editingEntry by remember { mutableStateOf<ShiftScheduleWithStaff?>(null) }
     var addingForDateKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var addingStartPreset by rememberSaveable { mutableStateOf("07:00") }
+    var addingEndPreset by rememberSaveable { mutableStateOf("14:00") }
 
     val fullDateFmt = remember {
+        SimpleDateFormat("EEE, d MMM", Locale.getDefault()).apply {
+            timeZone = TimeZone.getTimeZone("UTC")
+        }
+    }
+    val longDateFmt = remember {
         SimpleDateFormat("EEEE, d MMM yyyy", Locale.getDefault()).apply {
             timeZone = TimeZone.getTimeZone("UTC")
         }
@@ -145,9 +160,18 @@ fun ShiftScheduleScreen(
         if (first != null && last != null) {
             "${shortRangeFmt.format(Date(first))} – ${shortRangeFmt.format(Date(last))}"
         } else {
-            fullDateFmt.format(Date(state.selectedDateUtcMillis))
+            longDateFmt.format(Date(state.selectedDateUtcMillis))
         }
     }
+
+    val coveredSlotsCount = remember(state.weekDays) {
+        state.weekDays.sumOf { day ->
+            val hasMorning = day.rotatingShifts.any { it.schedule.startTime < "13:00" }
+            val hasAfternoon = day.rotatingShifts.any { it.schedule.startTime >= "13:00" }
+            (if (hasMorning) 1 else 0) + (if (hasAfternoon) 1 else 0)
+        }
+    }
+    val totalWeekSlots = (state.weekDays.size * 2).coerceAtLeast(14)
 
     if (showDatePicker) {
         val pickerState = rememberDatePickerState(initialSelectedDateMillis = state.selectedDateUtcMillis)
@@ -186,7 +210,7 @@ fun ShiftScheduleScreen(
 
         AutoFillRotationDialog(
             staffList = waiters,
-            startDateLabel = fullDateFmt.format(Date(state.selectedDateUtcMillis)),
+            startDateLabel = longDateFmt.format(Date(state.selectedDateUtcMillis)),
             initialMorningStaffId = defaultMorningId,
             initialAfternoonStaffId = defaultAfternoonId,
             onDismiss = { showAutoFillDialog = false },
@@ -217,6 +241,8 @@ fun ShiftScheduleScreen(
             existing = activeDialogEntry,
             staffList = state.allActiveStaff,
             targetDateLabel = targetDateKey,
+            initialStartTime = addingStartPreset,
+            initialEndTime = addingEndPreset,
             onDismiss = {
                 editingEntry = null
                 addingForDateKey = null
@@ -264,191 +290,320 @@ fun ShiftScheduleScreen(
                 contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                // Header card: Week/Day Toggle + Date Navigation + Auto-Fill & Assign buttons
+                // 1. Segmented Week / Day Pill Toggle + Today shortcut (Stitch Design)
                 item {
-                    QahwaCard(modifier = Modifier.fillMaxWidth()) {
-                        Column(
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        val capsuleBg = if (qColors.isDark) qColors.elevatedSurface else Color(0xFFE8E0D5)
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = capsuleBg,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                SegmentedPillItem(
+                                    label = stringResource(R.string.week_view),
+                                    selected = showWeekView,
+                                    onClick = { showWeekView = true },
+                                    modifier = Modifier.weight(1f),
+                                )
+                                SegmentedPillItem(
+                                    label = stringResource(R.string.day_view),
+                                    selected = !showWeekView,
+                                    onClick = { showWeekView = false },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+
+                        Surface(
+                            onClick = viewModel::selectToday,
+                            shape = RoundedCornerShape(999.dp),
+                            color = qColors.cardSurface,
+                            border = BorderStroke(1.dp, qColors.divider),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.today),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = qColors.primaryAccent,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 11.dp),
+                            )
+                        }
+                    }
+                }
+
+                // 2. Dark Forest Week Command Card (Date selector + 7-day coverage dots + actions)
+                item {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(22.dp),
+                        border = BorderStroke(1.dp, BrandCream.copy(alpha = 0.12f)),
+                    ) {
+                        Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                                .background(brush = qColors.heroBannerBrush)
+                                .padding(16.dp),
                         ) {
-                            // Week View vs Day View toggle + Today shortcut
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    FilterChip(
-                                        selected = showWeekView,
-                                        onClick = { showWeekView = true },
-                                        leadingIcon = {
-                                            Icon(Icons.Default.CalendarViewWeek, contentDescription = null, modifier = Modifier.size(16.dp))
-                                        },
-                                        label = { Text(stringResource(R.string.week_view)) },
-                                        colors = FilterChipDefaults.filterChipColors(
-                                            selectedContainerColor = MaterialTheme.colorScheme.primary,
-                                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                                            selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
-                                            containerColor = qColors.background,
-                                            labelColor = qColors.textSecondary,
-                                        ),
-                                        border = FilterChipDefaults.filterChipBorder(
-                                            enabled = true,
-                                            selected = showWeekView,
-                                            borderColor = qColors.divider,
-                                            selectedBorderColor = Color.Transparent,
-                                        ),
-                                    )
-                                    FilterChip(
-                                        selected = !showWeekView,
-                                        onClick = { showWeekView = false },
-                                        leadingIcon = {
-                                            Icon(Icons.Default.Today, contentDescription = null, modifier = Modifier.size(16.dp))
-                                        },
-                                        label = { Text(stringResource(R.string.day_view)) },
-                                        colors = FilterChipDefaults.filterChipColors(
-                                            selectedContainerColor = MaterialTheme.colorScheme.primary,
-                                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                                            selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
-                                            containerColor = qColors.background,
-                                            labelColor = qColors.textSecondary,
-                                        ),
-                                        border = FilterChipDefaults.filterChipBorder(
-                                            enabled = true,
-                                            selected = !showWeekView,
-                                            borderColor = qColors.divider,
-                                            selectedBorderColor = Color.Transparent,
-                                        ),
-                                    )
-                                }
-                                TextButton(onClick = viewModel::selectToday) {
-                                    Text(
-                                        text = stringResource(R.string.today),
-                                        color = qColors.primaryAccent,
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
-                                }
-                            }
-
-                            // Week/Date Navigation Bar
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                IconButton(onClick = { viewModel.shiftDays(-7) }) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                                        contentDescription = null,
-                                        tint = qColors.textPrimary,
-                                    )
-                                }
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .clickable { showDatePicker = true }
-                                        .padding(vertical = 4.dp),
-                                ) {
-                                    Text(
-                                        text = if (showWeekView) weekRangeTitle else fullDateFmt.format(Date(state.selectedDateUtcMillis)),
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = qColors.textPrimary,
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.tap_to_pick_date),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = qColors.primaryAccent,
-                                    )
-                                }
-                                IconButton(onClick = { viewModel.shiftDays(7) }) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                        contentDescription = null,
-                                        tint = qColors.textPrimary,
-                                    )
-                                }
-                            }
-
-                            // 7-day selector strip (visible in Day View)
-                            if (!showWeekView) {
-                                LazyRow(
+                            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                                // Date Range Navigation Row
+                                Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    items(state.weekDays, key = { it.dateKey }) { day ->
-                                        val isSelected = day.dateKey == state.selectedDateKey
+                                    Surface(
+                                        onClick = { viewModel.shiftDays(-7) },
+                                        shape = CircleShape,
+                                        color = BrandCream.copy(alpha = 0.12f),
+                                        modifier = Modifier.size(38.dp),
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                                                contentDescription = null,
+                                                tint = BrandCream,
+                                                modifier = Modifier.size(22.dp),
+                                            )
+                                        }
+                                    }
+
+                                    Surface(
+                                        onClick = { showDatePicker = true },
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = BrandCream.copy(alpha = 0.12f),
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.CalendarMonth,
+                                                contentDescription = null,
+                                                tint = BrandAmberGold,
+                                                modifier = Modifier.size(18.dp),
+                                            )
+                                            Text(
+                                                text = if (showWeekView) {
+                                                    weekRangeTitle
+                                                } else {
+                                                    fullDateFmt.format(Date(state.selectedDateUtcMillis))
+                                                },
+                                                style = MaterialTheme.typography.titleSmall.copy(
+                                                    fontFeatureSettings = "tnum",
+                                                ),
+                                                fontWeight = FontWeight.Bold,
+                                                color = BrandCream,
+                                            )
+                                        }
+                                    }
+
+                                    Surface(
+                                        onClick = { viewModel.shiftDays(7) },
+                                        shape = CircleShape,
+                                        color = BrandCream.copy(alpha = 0.12f),
+                                        modifier = Modifier.size(38.dp),
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                                contentDescription = null,
+                                                tint = BrandCream,
+                                                modifier = Modifier.size(22.dp),
+                                            )
+                                        }
+                                    }
+                                }
+
+                                // Compact 7-Day Coverage Dot Strip (Mon–Sun)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    state.weekDays.forEach { day ->
+                                        val isHighlighted = if (showWeekView) {
+                                            day.isToday
+                                        } else {
+                                            day.dateKey == state.selectedDateKey
+                                        }
+                                        val hasMorning = day.rotatingShifts.any { it.schedule.startTime < "13:00" }
+                                        val hasAfternoon = day.rotatingShifts.any { it.schedule.startTime >= "13:00" }
+                                        val pillBg = if (isHighlighted) BrandAmberGold else BrandCream.copy(alpha = 0.08f)
+                                        val textColor = if (isHighlighted) BrandForestDeep else BrandCream
+                                        val secondaryTextColor = if (isHighlighted) {
+                                            BrandForestDeep.copy(alpha = 0.8f)
+                                        } else {
+                                            BrandCream.copy(alpha = 0.7f)
+                                        }
+
                                         Surface(
-                                            onClick = { viewModel.selectDateUtcMillis(day.dateUtcMillis) },
-                                            shape = RoundedCornerShape(14.dp),
-                                            color = if (isSelected) MaterialTheme.colorScheme.primary else qColors.background,
-                                            border = BorderStroke(
-                                                1.dp,
-                                                if (isSelected) Color.Transparent else if (day.isToday) BrandAmberGold else qColors.divider,
-                                            ),
-                                            modifier = Modifier.size(width = 52.dp, height = 62.dp),
+                                            onClick = {
+                                                viewModel.selectDateUtcMillis(day.dateUtcMillis)
+                                                if (!showWeekView) return@Surface
+                                            },
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = pillBg,
+                                            border = if (!isHighlighted && day.isToday) {
+                                                BorderStroke(1.dp, BrandAmberGold)
+                                            } else {
+                                                null
+                                            },
+                                            modifier = Modifier.weight(1f),
                                         ) {
                                             Column(
+                                                modifier = Modifier.padding(vertical = 8.dp),
                                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                                verticalArrangement = Arrangement.Center,
+                                                verticalArrangement = Arrangement.spacedBy(3.dp),
                                             ) {
                                                 Text(
                                                     text = dayOfWeekFmt.format(Date(day.dateUtcMillis)),
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f) else qColors.textSecondary,
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                                    color = secondaryTextColor,
+                                                    maxLines = 1,
                                                 )
-                                                Spacer(Modifier.height(2.dp))
                                                 Text(
                                                     text = dayNumFmt.format(Date(day.dateUtcMillis)),
-                                                    style = MaterialTheme.typography.titleMedium,
+                                                    style = MaterialTheme.typography.labelLarge.copy(
+                                                        fontFeatureSettings = "tnum",
+                                                    ),
                                                     fontWeight = FontWeight.Bold,
-                                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimary else qColors.textPrimary,
+                                                    color = textColor,
                                                 )
+                                                Row(
+                                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                ) {
+                                                    CoverageDot(
+                                                        covered = hasMorning,
+                                                        filledColor = if (isHighlighted) BrandForestDeep else BrandAmberGold,
+                                                        outlineColor = secondaryTextColor.copy(alpha = 0.5f),
+                                                    )
+                                                    CoverageDot(
+                                                        covered = hasAfternoon,
+                                                        filledColor = if (isHighlighted) BrandForestDeep else Color(0xFF4ADE80),
+                                                        outlineColor = secondaryTextColor.copy(alpha = 0.5f),
+                                                    )
+                                                }
                                             }
                                         }
                                     }
                                 }
-                            }
 
-                            // Quick actions: Assign Shift + Auto-Fill Alternating Rotation
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                QahwaPrimaryButton(
-                                    text = stringResource(R.string.add_shift_schedule),
-                                    onClick = { gate.require { addingForDateKey = state.selectedDateKey } },
-                                    leadingIcon = Icons.Default.Add,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                QahwaSecondaryButton(
-                                    text = stringResource(R.string.auto_fill_rotation),
-                                    onClick = { gate.require { showAutoFillDialog = true } },
-                                    leadingIcon = Icons.Default.Autorenew,
-                                    modifier = Modifier.weight(1f),
-                                )
+                                // Action Pill Row: + Assign Shift (Gold) & Auto-Fill Rotation (Outline)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Surface(
+                                        onClick = {
+                                            gate.require {
+                                                addingStartPreset = "07:00"
+                                                addingEndPreset = "14:00"
+                                                addingForDateKey = state.selectedDateKey
+                                            }
+                                        },
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = BrandAmberGold,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(46.dp),
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 12.dp),
+                                            horizontalArrangement = Arrangement.Center,
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Add,
+                                                contentDescription = null,
+                                                tint = BrandForestDeep,
+                                                modifier = Modifier.size(18.dp),
+                                            )
+                                            Spacer(Modifier.size(6.dp))
+                                            Text(
+                                                text = stringResource(R.string.add_shift_schedule),
+                                                style = MaterialTheme.typography.labelLarge,
+                                                fontWeight = FontWeight.Bold,
+                                                color = BrandForestDeep,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                    }
+
+                                    Surface(
+                                        onClick = { gate.require { showAutoFillDialog = true } },
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = BrandCream.copy(alpha = 0.10f),
+                                        border = BorderStroke(1.dp, BrandCream.copy(alpha = 0.35f)),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(46.dp),
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 12.dp),
+                                            horizontalArrangement = Arrangement.Center,
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Autorenew,
+                                                contentDescription = null,
+                                                tint = BrandAmberGold,
+                                                modifier = Modifier.size(18.dp),
+                                            )
+                                            Spacer(Modifier.size(6.dp))
+                                            Text(
+                                                text = stringResource(R.string.auto_fill_rotation),
+                                                style = MaterialTheme.typography.labelLarge,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = BrandCream,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
                 }
 
                 if (showWeekView) {
-                    // WHOLE-WEEK VISUAL CALENDAR VIEW (Mon–Sun)
+                    // 3. WHOLE-WEEK 2-COLUMN ROTATION MATRIX (Mon–Sun)
                     item {
-                        QahwaSectionHeader(title = stringResource(R.string.week_calendar_title))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            QahwaSectionHeader(title = stringResource(R.string.week_calendar_title))
+                            Text(
+                                text = stringResource(R.string.week_coverage_summary, coveredSlotsCount, totalWeekSlots),
+                                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                fontWeight = FontWeight.SemiBold,
+                                color = qColors.textSecondary,
+                            )
+                        }
                     }
                     items(state.weekDays, key = { it.dateKey }) { day ->
                         WeekDayCalendarCard(
                             day = day,
                             dateLabel = fullDateFmt.format(Date(day.dateUtcMillis)),
-                            fixedDailyCount = state.fixedDailyShifts.size,
-                            onAddForDay = {
+                            onAddSlot = { startPreset, endPreset ->
                                 gate.require {
                                     viewModel.selectDateUtcMillis(day.dateUtcMillis)
+                                    addingStartPreset = startPreset
+                                    addingEndPreset = endPreset
                                     addingForDateKey = day.dateKey
                                 }
                             },
@@ -485,7 +640,7 @@ fun ShiftScheduleScreen(
                     }
                 }
 
-                // Fixed Daily Recurring Shifts (Security, Cleaning, etc. — always visible!)
+                // 4. Fixed Daily Recurring Shifts (Security, Cleaning — always visible!)
                 item {
                     QahwaSectionHeader(title = stringResource(R.string.fixed_daily_shifts))
                 }
@@ -512,26 +667,277 @@ fun ShiftScheduleScreen(
 }
 
 @Composable
+private fun SegmentedPillItem(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val qColors = QahwaTheme.colors
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(999.dp),
+        color = if (selected) BrandForest else Color.Transparent,
+        modifier = modifier,
+    ) {
+        Box(
+            modifier = Modifier.padding(vertical = 9.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = if (selected) Color.White else qColors.textSecondary,
+            )
+        }
+    }
+}
+
+@Composable
+private fun CoverageDot(
+    covered: Boolean,
+    filledColor: Color,
+    outlineColor: Color,
+) {
+    Box(
+        modifier = Modifier
+            .size(6.dp)
+            .clip(CircleShape)
+            .then(
+                if (covered) {
+                    Modifier.background(filledColor)
+                } else {
+                    Modifier.background(outlineColor.copy(alpha = 0.25f))
+                },
+            ),
+    )
+}
+
+@Composable
 private fun WeekDayCalendarCard(
     day: WeekDaySchedule,
     dateLabel: String,
-    fixedDailyCount: Int,
-    onAddForDay: () -> Unit,
+    onAddSlot: (startPreset: String, endPreset: String) -> Unit,
     onEditShift: (ShiftScheduleWithStaff) -> Unit,
     onSelectDay: () -> Unit,
 ) {
     val qColors = QahwaTheme.colors
+    val morningShift = day.rotatingShifts.firstOrNull { it.schedule.startTime < "13:00" }
+    val afternoonShift = day.rotatingShifts.firstOrNull { it.schedule.startTime >= "13:00" }
+    val extraShifts = day.rotatingShifts.filter { it.schedule.id != morningShift?.schedule?.id && it.schedule.id != afternoonShift?.schedule?.id }
+    val openCount = (if (morningShift == null) 1 else 0) + (if (afternoonShift == null) 1 else 0)
 
-    QahwaCard(
-        selected = day.isToday,
+    Surface(
         onClick = onSelectDay,
+        shape = RoundedCornerShape(18.dp),
+        color = qColors.cardSurface,
+        border = BorderStroke(
+            width = if (day.isToday) 1.5.dp else 1.dp,
+            color = if (day.isToday) BrandAmberGold else qColors.divider,
+        ),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            // Card Header: Date + TODAY / Open Slot badge
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = dateLabel,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = qColors.textPrimary,
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (openCount > 0 && !day.isToday) {
+                        Text(
+                            text = stringResource(R.string.open_slots_count, openCount),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (qColors.isDark) BrandAmberGold else Color(0xFF9A5B25),
+                        )
+                    }
+                    if (day.isToday) {
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = BrandAmberGold,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.today).uppercase(Locale.getDefault()),
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                fontWeight = FontWeight.ExtraBold,
+                                color = BrandForestDeep,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 2-Column Side-by-Side Split: Morning (Left) | Afternoon (Right)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                ShiftSlotTile(
+                    shift = morningShift,
+                    isMorning = true,
+                    defaultHours = "07:00–14:00",
+                    onEdit = { morningShift?.let(onEditShift) },
+                    onAssignEmpty = { onAddSlot("07:00", "14:00") },
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
+                )
+                ShiftSlotTile(
+                    shift = afternoonShift,
+                    isMorning = false,
+                    defaultHours = "14:00–22:00",
+                    onEdit = { afternoonShift?.let(onEditShift) },
+                    onAssignEmpty = { onAddSlot("14:00", "22:00") },
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
+                )
+            }
+
+            // Any additional shifts on the same day render cleanly underneath
+            if (extraShifts.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    extraShifts.forEach { extra ->
+                        ShiftSlotTile(
+                            shift = extra,
+                            isMorning = extra.schedule.startTime < "13:00",
+                            defaultHours = "${extra.schedule.startTime}–${extra.schedule.endTime}",
+                            onEdit = { onEditShift(extra) },
+                            onAssignEmpty = {},
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ShiftSlotTile(
+    shift: ShiftScheduleWithStaff?,
+    isMorning: Boolean,
+    defaultHours: String,
+    onEdit: () -> Unit,
+    onAssignEmpty: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val qColors = QahwaTheme.colors
+    val tileBg = when {
+        shift == null -> qColors.background
+        isMorning && !qColors.isDark -> Color(0xFFFFF7EC)
+        isMorning && qColors.isDark -> Color(0xFF2B2319)
+        !isMorning && !qColors.isDark -> Color(0xFFEDF5F0)
+        else -> Color(0xFF172921)
+    }
+    val tileBorder = when {
+        shift == null -> BorderStroke(1.dp, qColors.divider)
+        isMorning -> BorderStroke(1.dp, BrandAmberGold.copy(alpha = if (qColors.isDark) 0.35f else 0.45f))
+        else -> BorderStroke(1.dp, BrandForestLight.copy(alpha = if (qColors.isDark) 0.35f else 0.3f))
+    }
+    val slotIcon = if (isMorning) Icons.Default.WbSunny else Icons.Default.NightsStay
+    val slotIconTint = if (isMorning) {
+        if (qColors.isDark) BrandAmberGold else Color(0xFFC27A34)
+    } else {
+        if (qColors.isDark) BrandForestLight else BrandForest
+    }
+
+    if (shift == null) {
+        Surface(
+            onClick = onAssignEmpty,
+            shape = RoundedCornerShape(14.dp),
+            color = tileBg,
+            border = tileBorder,
+            modifier = modifier,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 11.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Icon(
+                        imageVector = slotIcon,
+                        contentDescription = null,
+                        tint = qColors.textSecondary,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Text(
+                        text = defaultHours,
+                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                        color = qColors.textSecondary,
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.AddCircleOutline,
+                        contentDescription = null,
+                        tint = qColors.primaryAccent,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        text = stringResource(R.string.assign_slot_cta),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = qColors.primaryAccent,
+                    )
+                }
+            }
+        }
+        return
+    }
+
+    val initials = remember(shift.staffName) {
+        val clean = shift.staffName.trim()
+        val parts = clean.split(Regex("\\s+")).filter { it.isNotEmpty() }
+        when {
+            parts.size >= 2 -> "${parts[0].first()}${parts[1].first()}".uppercase(Locale.getDefault())
+            clean.length >= 2 -> clean.take(2).uppercase(Locale.getDefault())
+            clean.isNotEmpty() -> clean.uppercase(Locale.getDefault())
+            else -> "?"
+        }
+    }
+
+    Surface(
+        onClick = onEdit,
+        shape = RoundedCornerShape(14.dp),
+        color = tileBg,
+        border = tileBorder,
+        modifier = modifier,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 11.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -540,125 +946,84 @@ private fun WeekDayCalendarCard(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Text(
-                        text = dateLabel,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = qColors.textPrimary,
-                    )
-                    if (day.isToday) {
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = BrandAmberGold.copy(alpha = 0.22f),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.today),
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = if (qColors.isDark) BrandAmberGold else qColors.primaryAccent,
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                            )
-                        }
-                    }
-                }
-                IconButton(
-                    onClick = onAddForDay,
-                    modifier = Modifier.size(36.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Add,
-                        contentDescription = stringResource(R.string.add_shift_schedule),
-                        tint = qColors.primaryAccent,
-                        modifier = Modifier.size(20.dp),
+                        imageVector = slotIcon,
+                        contentDescription = null,
+                        tint = slotIconTint,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Text(
+                        text = "${shift.schedule.startTime}–${shift.schedule.endTime}",
+                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                        fontWeight = FontWeight.SemiBold,
+                        color = qColors.textSecondary,
                     )
                 }
+                Icon(
+                    imageVector = Icons.Default.Edit,
+                    contentDescription = stringResource(R.string.edit_shift_schedule),
+                    tint = qColors.textSecondary.copy(alpha = 0.7f),
+                    modifier = Modifier.size(13.dp),
+                )
             }
 
-            if (day.rotatingShifts.isEmpty()) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .background(if (isMorning) BrandAmberGold else BrandForest),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = initials,
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                        fontWeight = FontWeight.ExtraBold,
+                        color = if (isMorning) BrandForestDeep else Color.White,
+                    )
+                }
                 Text(
-                    text = stringResource(R.string.no_day_shifts_scheduled),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = qColors.textSecondary,
+                    text = shift.staffName,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = qColors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    day.rotatingShifts.forEach { shift ->
-                        val isMorning = shift.schedule.startTime < "13:00"
-                        Surface(
-                            onClick = { onEditShift(shift) },
-                            shape = RoundedCornerShape(12.dp),
-                            color = qColors.background,
-                            border = BorderStroke(
-                                1.dp,
-                                if (isMorning) BrandAmberGold.copy(alpha = 0.55f) else qColors.divider,
-                            ),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                    modifier = Modifier.weight(1f),
-                                ) {
-                                    Surface(
-                                        shape = RoundedCornerShape(8.dp),
-                                        color = if (isMorning) {
-                                            BrandAmberGold.copy(alpha = 0.2f)
-                                        } else {
-                                            BrandForestLight.copy(alpha = 0.2f)
-                                        },
-                                    ) {
-                                        Text(
-                                            text = "${shift.schedule.startTime}–${shift.schedule.endTime}",
-                                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                                            fontWeight = FontWeight.Bold,
-                                            color = qColors.textPrimary,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                        )
-                                    }
-                                    Column {
-                                        Text(
-                                            text = shift.staffName,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = qColors.textPrimary,
-                                        )
-                                        if (shift.schedule.note.isNotBlank()) {
-                                            Text(
-                                                text = shift.schedule.note,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = qColors.warning,
-                                            )
-                                        }
-                                    }
-                                }
-                                Icon(
-                                    imageVector = Icons.Default.Edit,
-                                    contentDescription = stringResource(R.string.edit_shift_schedule),
-                                    tint = qColors.textSecondary,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                            }
-                        }
+            }
+
+            if (shift.schedule.note.isNotBlank()) {
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = BrandAmberGold.copy(alpha = 0.22f),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.SwapHoriz,
+                            contentDescription = null,
+                            tint = if (qColors.isDark) BrandAmberGold else Color(0xFF8C5319),
+                            modifier = Modifier.size(12.dp),
+                        )
+                        Text(
+                            text = shift.schedule.note,
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (qColors.isDark) BrandAmberGold else Color(0xFF8C5319),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
-            }
-
-            if (fixedDailyCount > 0) {
-                Text(
-                    text = stringResource(R.string.plus_fixed_daily_summary, fixedDailyCount),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = qColors.textSecondary,
-                )
             }
         }
     }
@@ -673,6 +1038,21 @@ private fun ScheduleEntryCard(
 ) {
     val qColors = QahwaTheme.colors
     val isFixed = entry.schedule.isFixedDaily
+    val roleIcon = when (entry.staffRole) {
+        StaffRole.SECURITY -> Icons.Default.NightsStay
+        StaffRole.CLEANING -> Icons.Default.CleaningServices
+        else -> if (isFixed) Icons.Default.Repeat else Icons.Default.Schedule
+    }
+    val badgeBg = when (entry.staffRole) {
+        StaffRole.SECURITY -> BrandForestDeep
+        StaffRole.CLEANING -> if (qColors.isDark) Color(0xFF1A3327) else Color(0xFFEDF5F0)
+        else -> qColors.primaryAccent.copy(alpha = 0.14f)
+    }
+    val badgeTint = when (entry.staffRole) {
+        StaffRole.SECURITY -> BrandAmberGold
+        StaffRole.CLEANING -> if (qColors.isDark) BrandForestLight else BrandForest
+        else -> qColors.primaryAccent
+    }
 
     QahwaCard(
         onClick = onEdit,
@@ -690,61 +1070,46 @@ private fun ScheduleEntryCard(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.weight(1f),
             ) {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = if (isFixed) {
-                        BrandAmberGold.copy(alpha = 0.18f)
-                    } else {
-                        qColors.primaryAccent.copy(alpha = 0.14f)
-                    },
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(badgeBg),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Icon(
-                            imageVector = if (isFixed) Icons.Default.Repeat else Icons.Default.Schedule,
-                            contentDescription = null,
-                            tint = if (isFixed) BrandAmberGold else qColors.primaryAccent,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = "${entry.schedule.startTime}–${entry.schedule.endTime}",
-                            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                            fontWeight = FontWeight.Bold,
-                            color = qColors.textPrimary,
-                        )
-                    }
+                    Icon(
+                        imageVector = roleIcon,
+                        contentDescription = null,
+                        tint = badgeTint,
+                        modifier = Modifier.size(20.dp),
+                    )
                 }
 
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = entry.staffName,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = qColors.textPrimary,
-                    )
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = roleLabel(entry.staffRole),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = qColors.textSecondary,
+                            text = "${roleLabel(entry.staffRole)} · ${entry.staffName}",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = qColors.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
                         )
                         if (isFixed) {
                             Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = BrandForestLight.copy(alpha = 0.18f),
+                                shape = RoundedCornerShape(999.dp),
+                                color = if (qColors.isDark) qColors.elevatedSurface else Color(0xFFF3EBE2),
                             ) {
                                 Text(
                                     text = stringResource(R.string.fixed_daily_badge),
-                                    style = MaterialTheme.typography.labelSmall,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                                     fontWeight = FontWeight.SemiBold,
-                                    color = qColors.primaryAccent,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                    color = qColors.textSecondary,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
                                 )
                             }
                         }
@@ -753,32 +1118,41 @@ private fun ScheduleEntryCard(
                         Text(
                             text = entry.schedule.note,
                             style = MaterialTheme.typography.bodySmall,
-                            color = qColors.warning,
+                            color = qColors.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
             }
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(
-                    onClick = onEdit,
-                    modifier = Modifier.size(48.dp),
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = qColors.background,
+                    border = BorderStroke(1.dp, qColors.divider),
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Edit,
-                        contentDescription = stringResource(R.string.edit_shift_schedule),
-                        tint = qColors.primaryAccent,
+                    Text(
+                        text = "${entry.schedule.startTime} – ${entry.schedule.endTime}",
+                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                        fontWeight = FontWeight.Bold,
+                        color = qColors.textPrimary,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                     )
                 }
                 if (canManage) {
                     IconButton(
                         onClick = onDelete,
-                        modifier = Modifier.size(48.dp),
+                        modifier = Modifier.size(36.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Default.Delete,
                             contentDescription = stringResource(R.string.delete),
                             tint = qColors.error,
+                            modifier = Modifier.size(18.dp),
                         )
                     }
                 }
@@ -1010,6 +1384,8 @@ private fun ScheduleAssignmentDialog(
     existing: ShiftScheduleWithStaff?,
     staffList: List<Staff>,
     targetDateLabel: String,
+    initialStartTime: String = "07:00",
+    initialEndTime: String = "14:00",
     onDismiss: () -> Unit,
     onConfirm: (staffId: Long, isFixedDaily: Boolean, startTime: String, endTime: String, note: String) -> Unit,
 ) {
@@ -1020,11 +1396,11 @@ private fun ScheduleAssignmentDialog(
     var isFixedDaily by rememberSaveable(existing?.schedule?.id) {
         mutableStateOf(existing?.schedule?.isFixedDaily ?: false)
     }
-    var startTime by rememberSaveable(existing?.schedule?.id) {
-        mutableStateOf(existing?.schedule?.startTime ?: "07:00")
+    var startTime by rememberSaveable(existing?.schedule?.id, initialStartTime) {
+        mutableStateOf(existing?.schedule?.startTime ?: initialStartTime)
     }
-    var endTime by rememberSaveable(existing?.schedule?.id) {
-        mutableStateOf(existing?.schedule?.endTime ?: "14:00")
+    var endTime by rememberSaveable(existing?.schedule?.id, initialEndTime) {
+        mutableStateOf(existing?.schedule?.endTime ?: initialEndTime)
     }
     var note by rememberSaveable(existing?.schedule?.id) {
         mutableStateOf(existing?.schedule?.note ?: "")

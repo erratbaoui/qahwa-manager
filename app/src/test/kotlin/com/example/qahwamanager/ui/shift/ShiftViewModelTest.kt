@@ -2,8 +2,11 @@ package com.example.qahwamanager.ui.shift
 
 import com.example.qahwamanager.data.model.Order
 import com.example.qahwamanager.data.model.OrderStatus
+import com.example.qahwamanager.data.model.ShiftScheduleEntry
+import com.example.qahwamanager.data.model.ShiftScheduleWithStaff
 import com.example.qahwamanager.data.model.ShiftStatus
 import com.example.qahwamanager.data.model.Staff
+import com.example.qahwamanager.data.model.StaffRole
 import com.example.qahwamanager.data.repository.OrderRepository
 import com.example.qahwamanager.data.repository.ShiftRepository
 import com.example.qahwamanager.data.repository.StaffRepository
@@ -170,5 +173,55 @@ class ShiftViewModelTest {
         val ended = shiftDao.shifts.value.single { it.id == shiftId }
         assertEquals(ShiftStatus.ENDED, ended.status)
         assertEquals(45_500L, ended.countedCentimes)
+    }
+
+    @Test
+    fun resolveScheduledShiftStatus_picksOnDutyStaffAutomaticallyFromCalendar() {
+        val utc = java.util.TimeZone.getTimeZone("UTC")
+        fun utcAt(day: Int, hour: Int, min: Int = 0): Long =
+            java.util.Calendar.getInstance(utc).apply {
+                set(2026, java.util.Calendar.DECEMBER, day, hour, min, 0)
+                set(java.util.Calendar.MILLISECOND, 0)
+            }.timeInMillis
+
+        val schedules = listOf(
+            ShiftScheduleWithStaff(
+                schedule = ShiftScheduleEntry(id = 1L, staffId = 10L, dateKey = "2026-12-04", startTime = "07:00", endTime = "14:00"),
+                staffName = "Samira",
+                staffRole = StaffRole.WAITER,
+            ),
+            ShiftScheduleWithStaff(
+                schedule = ShiftScheduleEntry(id = 2L, staffId = 11L, dateKey = "2026-12-04", startTime = "14:00", endTime = "22:00"),
+                staffName = "Sellam",
+                staffRole = StaffRole.WAITER,
+            ),
+            ShiftScheduleWithStaff(
+                schedule = ShiftScheduleEntry(id = 3L, staffId = 12L, dateKey = "", isFixedDaily = true, startTime = "14:00", endTime = "22:00"),
+                staffName = "Fatima",
+                staffRole = StaffRole.CLEANING,
+            ),
+            ShiftScheduleWithStaff(
+                schedule = ShiftScheduleEntry(id = 4L, staffId = 13L, dateKey = "", isFixedDaily = true, startTime = "22:00", endTime = "07:00"),
+                staffName = "Security",
+                staffRole = StaffRole.SECURITY,
+            ),
+        )
+
+        // 10:30 AM -> Samira is on duty, Sellam is next up
+        val morning = resolveScheduledShiftStatus(utcAt(4, 10, 30), schedules, utc)
+        assertEquals("Samira", morning.primaryOnDuty?.staffName)
+        assertEquals(listOf("Samira"), morning.allOnDuty.map { it.staffName })
+        assertEquals("Sellam", morning.nextUp?.staffName)
+
+        // 16:00 PM -> Sellam is primary on duty, Fatima (Cleaning) also on duty
+        val afternoon = resolveScheduledShiftStatus(utcAt(4, 16, 0), schedules, utc)
+        assertEquals("Sellam", afternoon.primaryOnDuty?.staffName)
+        assertEquals(listOf("Sellam", "Fatima"), afternoon.allOnDuty.map { it.staffName })
+
+        // 02:00 AM -> Overnight Security shift (started yesterday at 22:00) is on duty, Samira is next up
+        val overnight = resolveScheduledShiftStatus(utcAt(4, 2, 0), schedules, utc)
+        assertNull(overnight.primaryOnDuty)
+        assertEquals(listOf("Security"), overnight.allOnDuty.map { it.staffName })
+        assertEquals("Samira", overnight.nextUp?.staffName)
     }
 }
