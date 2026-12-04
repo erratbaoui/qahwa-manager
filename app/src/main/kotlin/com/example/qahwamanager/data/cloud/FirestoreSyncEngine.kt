@@ -7,6 +7,7 @@ import com.example.qahwamanager.data.db.LoyaltyCustomerDao
 import com.example.qahwamanager.data.db.MenuItemDao
 import com.example.qahwamanager.data.db.OrderDao
 import com.example.qahwamanager.data.db.ShiftDao
+import com.example.qahwamanager.data.db.ShiftScheduleDao
 import com.example.qahwamanager.data.db.SpendingDao
 import com.example.qahwamanager.data.db.StaffDao
 import com.example.qahwamanager.data.model.InventoryItem
@@ -15,6 +16,7 @@ import com.example.qahwamanager.data.model.MenuItem
 import com.example.qahwamanager.data.model.Order
 import com.example.qahwamanager.data.model.Shift
 import com.example.qahwamanager.data.model.ShiftLeftOpen
+import com.example.qahwamanager.data.model.ShiftScheduleEntry
 import com.example.qahwamanager.data.model.Spending
 import com.example.qahwamanager.data.model.Staff
 import com.example.qahwamanager.notifications.CoOwnerAlert
@@ -56,6 +58,7 @@ class FirestoreSyncEngine @Inject constructor(
     private val orderDao: OrderDao,
     private val spendingDao: SpendingDao,
     private val loyaltyCustomerDao: LoyaltyCustomerDao,
+    private val shiftScheduleDao: ShiftScheduleDao,
 ) : SyncPublisher {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -337,6 +340,47 @@ class FirestoreSyncEngine @Inject constructor(
             }
         }
 
+        listeners += cafeRef.collection("shift_schedules").addSnapshotListener(MetadataChanges.INCLUDE) { snap, err ->
+            if (err != null) {
+                Log.w(TAG, "Shift schedules listener error", err)
+                return@addSnapshotListener
+            }
+            val docs = snap?.documents.orEmpty()
+            val fromCache = snap?.metadata?.isFromCache == true
+            scope.launch {
+                inboundMutex.withLock {
+                    docs.forEach { doc ->
+                        val data = doc.data ?: return@forEach
+                        val remote = FirestoreSyncMapper.mapToShiftSchedule(doc.id, data) ?: return@forEach
+                        val staff = staffDao.getByRemoteId(remote.staffRemoteId) ?: return@forEach
+                        val local = shiftScheduleDao.getByRemoteId(remote.remoteId)
+                        if (FirestoreSyncMapper.shouldApplyRemote(local?.updatedAt, remote.updatedAt)) {
+                            val mapped = ShiftScheduleEntry(
+                                id = local?.id ?: 0L,
+                                staffId = staff.id,
+                                dateKey = remote.dateKey,
+                                isFixedDaily = remote.isFixedDaily,
+                                startTime = remote.startTime,
+                                endTime = remote.endTime,
+                                note = remote.note,
+                                remoteId = remote.remoteId,
+                                updatedAt = remote.updatedAt,
+                                isDeleted = remote.isDeleted,
+                            )
+                            if (local == null) shiftScheduleDao.insert(mapped)
+                            else shiftScheduleDao.update(mapped)
+                        }
+                    }
+                    if (!fromCache) {
+                        val remoteIds = docs.mapTo(hashSetOf()) { it.id }
+                        shiftScheduleDao.getAllSnapshot()
+                            .filter { it.remoteId !in remoteIds }
+                            .forEach { pushShiftSchedule(it.id) }
+                    }
+                }
+            }
+        }
+
         listeners += cafeRef.collection("public_profile").document("config")
             .addSnapshotListener(MetadataChanges.INCLUDE) { snap, err ->
                 if (err != null) {
@@ -467,6 +511,15 @@ class FirestoreSyncEngine @Inject constructor(
             opCount++
         }
 
+        shiftScheduleDao.getAllSnapshot().forEach { schedule ->
+            val staffRemoteId = staffById[schedule.staffId]?.remoteId ?: return@forEach
+            batch.set(
+                cafeRef.collection("shift_schedules").document(schedule.remoteId),
+                FirestoreSyncMapper.shiftScheduleToMap(schedule, staffRemoteId),
+            )
+            opCount++
+        }
+
         if (opCount > 0) {
             batch.commit().await()
         }
@@ -587,6 +640,21 @@ class FirestoreSyncEngine @Inject constructor(
                     .await()
                 Log.i(TAG, "Pushed loyalty customer $customerId (${customer.remoteId})")
             }.onFailure { Log.w(TAG, "Failed to push loyalty customer $customerId", it) }
+        }
+    }
+
+    override fun pushShiftSchedule(scheduleId: Long) {
+        val cafeId = activeCafeId ?: return
+        scope.launch {
+            runCatching {
+                val schedule = shiftScheduleDao.getById(scheduleId) ?: return@launch
+                val staff = staffDao.getById(schedule.staffId) ?: return@launch
+                firestore.collection("cafes").document(cafeId)
+                    .collection("shift_schedules").document(schedule.remoteId)
+                    .set(FirestoreSyncMapper.shiftScheduleToMap(schedule, staff.remoteId))
+                    .await()
+                Log.i(TAG, "Pushed shift schedule $scheduleId (${schedule.remoteId})")
+            }.onFailure { Log.w(TAG, "Failed to push shift schedule $scheduleId", it) }
         }
     }
 

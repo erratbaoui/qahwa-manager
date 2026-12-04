@@ -14,6 +14,7 @@ import com.example.qahwamanager.data.model.OrderItem
 import com.example.qahwamanager.data.model.OwnerCredentials
 import com.example.qahwamanager.data.model.Shift
 import com.example.qahwamanager.data.model.ShiftLeftOpen
+import com.example.qahwamanager.data.model.ShiftScheduleEntry
 import com.example.qahwamanager.data.model.Spending
 import com.example.qahwamanager.data.model.Staff
 
@@ -21,9 +22,9 @@ import com.example.qahwamanager.data.model.Staff
     entities = [
         MenuItem::class, Order::class, OrderItem::class, InventoryItem::class,
         Staff::class, Shift::class, ShiftLeftOpen::class, OwnerCredentials::class,
-        Spending::class, LoyaltyCustomer::class
+        Spending::class, LoyaltyCustomer::class, ShiftScheduleEntry::class
     ],
-    version = 8,
+    version = 9,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -37,6 +38,7 @@ abstract class QahwaDatabase : RoomDatabase() {
     abstract fun ownerDao(): OwnerDao
     abstract fun spendingDao(): SpendingDao
     abstract fun loyaltyCustomerDao(): LoyaltyCustomerDao
+    abstract fun shiftScheduleDao(): ShiftScheduleDao
 
     companion object {
         fun create(context: Context): QahwaDatabase {
@@ -48,7 +50,7 @@ abstract class QahwaDatabase : RoomDatabase() {
                 .addMigrations(
                     MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4,
                     MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7,
-                    MIGRATION_7_8
+                    MIGRATION_7_8, MIGRATION_8_9
                 )
                 .addCallback(object : Callback() {
                     override fun onCreate(db: SupportSQLiteDatabase) {

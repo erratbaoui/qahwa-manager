@@ -17,4 +17,5 @@ import kotlinx.serialization.Serializable
 @Serializable data class ShiftReport(val shiftId: Long) : NavKey
 @Serializable data object StaffList : NavKey
 @Serializable data object Loyalty : NavKey
+@Serializable data object Schedule : NavKey
 

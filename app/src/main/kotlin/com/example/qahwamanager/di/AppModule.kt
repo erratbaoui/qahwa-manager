@@ -9,6 +9,7 @@ import com.example.qahwamanager.data.db.OrderItemDao
 import com.example.qahwamanager.data.db.OwnerDao
 import com.example.qahwamanager.data.db.QahwaDatabase
 import com.example.qahwamanager.data.db.ShiftDao
+import com.example.qahwamanager.data.db.ShiftScheduleDao
 import com.example.qahwamanager.data.db.SpendingDao
 import com.example.qahwamanager.data.db.StaffDao
 import com.example.qahwamanager.data.time.Clock
@@ -58,6 +59,9 @@ object AppModule {
 
     @Provides
     fun provideLoyaltyCustomerDao(db: QahwaDatabase): LoyaltyCustomerDao = db.loyaltyCustomerDao()
+
+    @Provides
+    fun provideShiftScheduleDao(db: QahwaDatabase): ShiftScheduleDao = db.shiftScheduleDao()
 
     @Provides
     fun provideClock(): Clock = SystemClock

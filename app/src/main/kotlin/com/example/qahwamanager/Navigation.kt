@@ -10,10 +10,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AdminPanelSettings
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Inventory
 import androidx.compose.material.icons.filled.Restaurant
-import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -61,10 +61,8 @@ import com.example.qahwamanager.ui.owner.OwnerHomeScreen
 import com.example.qahwamanager.ui.owner.ShiftReportScreen
 import com.example.qahwamanager.ui.owner.ShiftsScreen
 import com.example.qahwamanager.ui.owner.StaffScreen
-import com.example.qahwamanager.ui.orders.NewOrderScreen
-import com.example.qahwamanager.ui.orders.OrderDetailScreen
-import com.example.qahwamanager.ui.orders.OrdersListScreen
 import com.example.qahwamanager.ui.sales.SalesScreen
+import com.example.qahwamanager.ui.schedule.ShiftScheduleScreen
 import com.example.qahwamanager.ui.shift.EndShiftScreen
 import com.example.qahwamanager.ui.theme.QahwaTheme
 
@@ -115,7 +113,7 @@ fun MainNavigation(ownerSession: OwnerSession) {
 
     val tabs = listOf(
         Triple(Home as NavKey, R.string.home, Icons.Default.Home),
-        Triple(Orders as NavKey, R.string.orders, Icons.Default.ShoppingCart),
+        Triple(Schedule as NavKey, R.string.shift_calendar_short, Icons.Default.CalendarMonth),
         Triple(Menu as NavKey, R.string.menu, Icons.Default.Restaurant),
         Triple(Inventory as NavKey, R.string.inventory, Icons.Default.Inventory),
         Triple(Owner as NavKey, R.string.owner, Icons.Default.AdminPanelSettings),
@@ -206,10 +204,16 @@ fun MainNavigation(ownerSession: OwnerSession) {
             entryProvider = entryProvider {
                 entry<Home> {
                     HomeScreen(
-                        onNewOrder = { backStack.add(NewOrder) },
                         onEndShift = { backStack.add(EndShift) },
                         onLoyalty = { backStack.add(Loyalty) },
+                        onSchedule = {
+                            backStack.clear()
+                            backStack.add(Schedule)
+                        },
                     )
+                }
+                entry<Schedule> {
+                    ShiftScheduleScreen()
                 }
                 entry<Loyalty> {
                     LoyaltyScreen(onBack = { backStack.removeLastOrNull() })
@@ -219,24 +223,6 @@ fun MainNavigation(ownerSession: OwnerSession) {
                 }
                 entry<Menu> {
                     MenuScreen()
-                }
-                entry<Orders> {
-                    OrdersListScreen(
-                        onOrderClick = { orderId -> backStack.add(OrderDetail(orderId)) },
-                        onNewOrder = { backStack.add(NewOrder) },
-                    )
-                }
-                entry<NewOrder> {
-                    NewOrderScreen(
-                        onOrderPlaced = { backStack.removeLastOrNull() },
-                        onBack = { backStack.removeLastOrNull() },
-                    )
-                }
-                entry<OrderDetail> { key ->
-                    OrderDetailScreen(
-                        orderId = key.orderId,
-                        onBack = { backStack.removeLastOrNull() },
-                    )
                 }
                 entry<Sales> { SalesScreen() }
                 entry<Inventory> { InventoryScreen() }

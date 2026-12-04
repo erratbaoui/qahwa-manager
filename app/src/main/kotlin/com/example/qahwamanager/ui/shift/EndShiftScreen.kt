@@ -49,7 +49,6 @@ import com.example.qahwamanager.data.model.StaffRole
 import com.example.qahwamanager.ui.common.QahwaCard
 import com.example.qahwamanager.ui.common.QahwaConfirmDialog
 import com.example.qahwamanager.ui.common.QahwaCurrencyText
-import com.example.qahwamanager.ui.common.QahwaEmptyState
 import com.example.qahwamanager.ui.common.QahwaPrimaryButton
 import com.example.qahwamanager.ui.common.QahwaSecondaryButton
 import com.example.qahwamanager.ui.common.QahwaTextField
@@ -231,17 +230,13 @@ fun EndShiftScreen(
                         }
                     }
                 }
-                Text(
-                    text = stringResource(R.string.collect_open_tables),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = qColors.textPrimary,
-                )
-                if (openOrders.isEmpty()) {
-                    Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        QahwaEmptyState(message = stringResource(R.string.no_open_orders), icon = Icons.Default.Check)
-                    }
-                } else {
+                if (openOrders.isNotEmpty()) {
+                    Text(
+                        text = stringResource(R.string.collect_open_tables),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = qColors.textPrimary,
+                    )
                     LazyColumn(
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -251,6 +246,8 @@ fun EndShiftScreen(
                             OpenOrderRow(order = order, enabled = !isSaving, onMarkPaid = { viewModel.markPaid(order.id) })
                         }
                     }
+                } else {
+                    Box(modifier = Modifier.weight(1f))
                 }
             }
             Surface(color = qColors.cardSurface, border = BorderStroke(1.dp, qColors.divider)) {

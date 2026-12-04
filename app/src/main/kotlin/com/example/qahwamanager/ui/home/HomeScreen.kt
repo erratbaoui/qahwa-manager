@@ -18,7 +18,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CardGiftcard
 import com.example.qahwamanager.ui.common.QahwaSecondaryButton
 import androidx.compose.material3.MaterialTheme
@@ -44,22 +44,20 @@ import com.example.qahwamanager.ui.common.QahwaSectionHeader
 import com.example.qahwamanager.ui.common.QahwaStatCard
 import com.example.qahwamanager.ui.common.QahwaTopBarActions
 import com.example.qahwamanager.ui.common.formatMad
-import com.example.qahwamanager.ui.common.formatQuantity
 import com.example.qahwamanager.ui.common.rememberDateFormat
 import com.example.qahwamanager.ui.shift.ShiftCard
 import com.example.qahwamanager.ui.shift.ShiftViewModel
 import com.example.qahwamanager.ui.theme.BrandAmberGold
 import com.example.qahwamanager.ui.theme.BrandCoffeeBrown
 import com.example.qahwamanager.ui.theme.BrandCream
-import com.example.qahwamanager.ui.theme.BrandForestLight
 import com.example.qahwamanager.ui.theme.QahwaTheme
 import java.util.Date
 
 @Composable
 fun HomeScreen(
-    onNewOrder: () -> Unit,
     onEndShift: () -> Unit,
     onLoyalty: () -> Unit = {},
+    onSchedule: () -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel(),
     shiftViewModel: ShiftViewModel = hiltViewModel(),
 ) {
@@ -204,25 +202,13 @@ fun HomeScreen(
             ShiftCard(onEndShift = onEndShift, viewModel = shiftViewModel)
 
             // ── Summary Statistics (café revenue is the owner's business) ─────
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                if (isOwnerMode) {
-                    QahwaStatCard(
-                        modifier = Modifier.weight(1f),
-                        label = stringResource(R.string.today_revenue),
-                        value = formatMad(uiState.todayRevenueCentimes),
-                        valueColor = qColors.primaryAccent,
-                        accentDotColor = BrandAmberGold,
-                    )
-                }
+            if (isOwnerMode) {
                 QahwaStatCard(
-                    modifier = Modifier.weight(1f),
-                    label = stringResource(R.string.open_orders),
-                    value = formatQuantity(uiState.openOrdersCount),
-                    valueColor = qColors.textPrimary,
-                    accentDotColor = if (qColors.isDark) BrandForestLight else BrandCoffeeBrown,
+                    modifier = Modifier.fillMaxWidth(),
+                    label = stringResource(R.string.today_revenue),
+                    value = formatMad(uiState.todayRevenueCentimes),
+                    valueColor = qColors.primaryAccent,
+                    accentDotColor = BrandAmberGold,
                 )
             }
 
@@ -231,7 +217,7 @@ fun HomeScreen(
                 QahwaLowStockWarning(count = uiState.lowStockCount)
             }
 
-            // ── Quick Actions (2-column tactile counter POS layout) ───────────
+            // ── Quick Actions (Shift Calendar + Loyalty & QR) ─────────────────
             QahwaSectionHeader(title = stringResource(R.string.quick_actions))
 
             Row(
@@ -239,10 +225,9 @@ fun HomeScreen(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 QahwaPrimaryButton(
-                    text = stringResource(R.string.new_order),
-                    onClick = onNewOrder,
-                    enabled = activeShift != null,
-                    leadingIcon = Icons.Default.Add,
+                    text = stringResource(R.string.shift_calendar),
+                    onClick = onSchedule,
+                    leadingIcon = Icons.Default.CalendarMonth,
                     modifier = Modifier.weight(1f),
                 )
 

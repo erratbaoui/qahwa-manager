@@ -192,3 +192,30 @@ val MIGRATION_7_8 = object : Migration(7, 8) {
         db.execSQL("ALTER TABLE `shifts` ADD COLUMN `isDeleted` INTEGER NOT NULL DEFAULT 0")
     }
 }
+
+/**
+ * v8 -> v9: adds the `shift_schedules` table for the rotating & fixed-daily Shift Calendar.
+ */
+val MIGRATION_8_9 = object : Migration(8, 9) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `shift_schedules` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `staffId` INTEGER NOT NULL,
+                `dateKey` TEXT NOT NULL,
+                `isFixedDaily` INTEGER NOT NULL,
+                `startTime` TEXT NOT NULL,
+                `endTime` TEXT NOT NULL,
+                `note` TEXT NOT NULL,
+                `remoteId` TEXT NOT NULL DEFAULT '',
+                `updatedAt` INTEGER NOT NULL DEFAULT 0,
+                `isDeleted` INTEGER NOT NULL DEFAULT 0
+            )
+            """.trimIndent()
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_shift_schedules_staffId` ON `shift_schedules` (`staffId`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_shift_schedules_dateKey` ON `shift_schedules` (`dateKey`)")
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_shift_schedules_remoteId` ON `shift_schedules` (`remoteId`)")
+    }
+}

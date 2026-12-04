@@ -45,12 +45,28 @@ rules_version = '2';
 // Business Subcollections under /cafes/{cafeId} (member-only read/create/update, no hard delete, except where noted):
 //   - /cafes/{cafeId}/staff/{docId}
 //   - /cafes/{cafeId}/shifts/{docId}
+//   - /cafes/{cafeId}/shift_schedules/{docId}
 //   - /cafes/{cafeId}/menu_items/{docId} (public read for table QR digital menu; member-only create/update)
 //   - /cafes/{cafeId}/inventory_items/{docId}
 //   - /cafes/{cafeId}/orders/{docId}
 //   - /cafes/{cafeId}/spendings/{docId}
 //   - /cafes/{cafeId}/loyalty_customers/{docId} (member-only list/update; public get & 0-stamp self-enrollment create for deterministic docId ^phone_[0-9]{8,15}$)
 //   - /cafes/{cafeId}/activity_alerts/{docId} (member-only read & append-only create; immutable, no update/delete)
+//
+// Collection: /cafes/{cafeId}/shift_schedules/{docId}
+// Document ID: Remote UUID string
+// Fields:
+//   - id: int | string | null (optional, >= 0 if int, 1..128 chars if string) - Local Room ID
+//   - remoteId: string | null (optional, <= 128 chars) - Remote sync identifier
+//   - staffId: int | string | null (optional, >= 0 if int, 1..128 chars if string) - Local staff ID
+//   - staffRemoteId: string (required, 1..128 chars) - Assigned staff remote ID
+//   - dateKey: string | null (optional, <= 16 chars) - Date key for rotating daily shift (null/empty when fixed daily)
+//   - isFixedDaily: bool (required) - Whether schedule repeats daily
+//   - startTime: string (required, 1..10 chars) - Shift start time (e.g., HH:mm)
+//   - endTime: string (required, 1..10 chars) - Shift end time (e.g., HH:mm)
+//   - note: string | null (optional, <= 200 chars) - Optional schedule note
+//   - updatedAt: int (required, epoch millis >= 0) - Last update timestamp
+//   - isDeleted: bool (optional) - Soft-delete tombstone flag
 //
 // Collection: /cafes/{cafeId}/activity_alerts/{docId}
 // Document ID: Auto-generated or UUID string
@@ -272,6 +288,26 @@ service cloud.firestore {
              isOptionalBool(data, 'isDeleted');
     }
 
+    function isValidShiftSchedule(data) {
+      return hasOnlyAllowedFields([
+               'id', 'remoteId', 'staffId', 'staffRemoteId', 'dateKey',
+               'isFixedDaily', 'startTime', 'endTime', 'note',
+               'updatedAt', 'isDeleted'
+             ]) &&
+             hasRequiredFields(['staffRemoteId', 'isFixedDaily', 'startTime', 'endTime', 'updatedAt']) &&
+             isOptionalId(data, 'id') &&
+             isOptionalString(data, 'remoteId', 128) &&
+             isOptionalId(data, 'staffId') &&
+             isNonEmptyString(data.staffRemoteId, 128) &&
+             isOptionalString(data, 'dateKey', 16) &&
+             data.isFixedDaily is bool &&
+             isNonEmptyString(data.startTime, 10) &&
+             isNonEmptyString(data.endTime, 10) &&
+             isOptionalString(data, 'note', 200) &&
+             isValidEpochMillis(data.updatedAt) &&
+             isOptionalBool(data, 'isDeleted');
+    }
+
     function isValidMenuItem(data) {
       return hasOnlyAllowedFields([
                'id', 'remoteId', 'name', 'nameAr', 'nameFr', 'category',
@@ -476,6 +512,13 @@ service cloud.firestore {
         allow update: if isCafeMember(cafeId) &&
                          isValidShift(request.resource.data) &&
                          areImmutableFieldsUnchanged(['startedAt']);
+        allow delete: if false;
+      }
+
+      match /shift_schedules/{docId} {
+        allow read: if isCafeMember(cafeId);
+        allow create: if isCafeMember(cafeId) && isValidShiftSchedule(request.resource.data);
+        allow update: if isCafeMember(cafeId) && isValidShiftSchedule(request.resource.data);
         allow delete: if false;
       }
 

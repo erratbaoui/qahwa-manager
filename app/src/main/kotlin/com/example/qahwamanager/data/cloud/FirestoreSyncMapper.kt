@@ -8,10 +8,23 @@ import com.example.qahwamanager.data.model.Order
 import com.example.qahwamanager.data.model.OrderItem
 import com.example.qahwamanager.data.model.OrderStatus
 import com.example.qahwamanager.data.model.Shift
+import com.example.qahwamanager.data.model.ShiftScheduleEntry
 import com.example.qahwamanager.data.model.ShiftStatus
 import com.example.qahwamanager.data.model.Spending
 import com.example.qahwamanager.data.model.Staff
 import com.example.qahwamanager.data.model.StaffRole
+
+data class RemoteShiftScheduleRecord(
+    val remoteId: String,
+    val staffRemoteId: String,
+    val dateKey: String,
+    val isFixedDaily: Boolean,
+    val startTime: String,
+    val endTime: String,
+    val note: String,
+    val updatedAt: Long,
+    val isDeleted: Boolean,
+)
 
 data class RemoteSpendingRecord(
     val remoteId: String,
@@ -335,6 +348,38 @@ object FirestoreSyncMapper {
             wifiSsid = (data["wifiSsid"] as? String).orEmpty(),
             wifiPassword = (data["wifiPassword"] as? String).orEmpty(),
             updatedAt = data.longValue("updatedAt") ?: 0L,
+        )
+    }
+
+    fun shiftScheduleToMap(
+        entry: ShiftScheduleEntry,
+        staffRemoteId: String,
+    ): Map<String, Any?> = mapOf(
+        "staffId" to staffRemoteId,
+        "staffRemoteId" to staffRemoteId,
+        "dateKey" to entry.dateKey,
+        "isFixedDaily" to entry.isFixedDaily,
+        "startTime" to entry.startTime,
+        "endTime" to entry.endTime,
+        "note" to entry.note,
+        "updatedAt" to entry.updatedAt,
+        "isDeleted" to entry.isDeleted,
+    )
+
+    fun mapToShiftSchedule(remoteId: String, data: Map<String, Any?>): RemoteShiftScheduleRecord? {
+        val staffRemoteId = (data["staffRemoteId"] as? String) ?: (data["staffId"] as? String) ?: return null
+        val startTime = data["startTime"] as? String ?: return null
+        val endTime = data["endTime"] as? String ?: return null
+        return RemoteShiftScheduleRecord(
+            remoteId = remoteId,
+            staffRemoteId = staffRemoteId,
+            dateKey = (data["dateKey"] as? String).orEmpty(),
+            isFixedDaily = (data["isFixedDaily"] as? Boolean) ?: false,
+            startTime = startTime,
+            endTime = endTime,
+            note = (data["note"] as? String).orEmpty(),
+            updatedAt = data.longValue("updatedAt") ?: 0L,
+            isDeleted = (data["isDeleted"] as? Boolean) ?: false,
         )
     }
 

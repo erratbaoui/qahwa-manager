@@ -8,6 +8,7 @@ import com.example.qahwamanager.data.db.OrderItemDao
 import com.example.qahwamanager.data.db.OwnerDao
 import com.example.qahwamanager.data.db.ShiftAlreadyActiveException
 import com.example.qahwamanager.data.db.ShiftDao
+import com.example.qahwamanager.data.db.ShiftScheduleDao
 import com.example.qahwamanager.data.db.SpendingDao
 import com.example.qahwamanager.data.db.StaffDao
 import com.example.qahwamanager.data.model.InventoryItem
@@ -19,6 +20,8 @@ import com.example.qahwamanager.data.model.OrderStatus
 import com.example.qahwamanager.data.model.OwnerCredentials
 import com.example.qahwamanager.data.model.Shift
 import com.example.qahwamanager.data.model.ShiftLeftOpen
+import com.example.qahwamanager.data.model.ShiftScheduleEntry
+import com.example.qahwamanager.data.model.ShiftScheduleWithStaff
 import com.example.qahwamanager.data.model.ShiftStatus
 import com.example.qahwamanager.data.model.ShiftWithStaff
 import com.example.qahwamanager.data.model.Spending
@@ -466,5 +469,54 @@ class FakeLoyaltyCustomerDao(initial: List<LoyaltyCustomer> = emptyList()) : Loy
 
     override suspend fun update(customer: LoyaltyCustomer) {
         customers.update { list -> list.map { if (it.id == customer.id) customer else it } }
+    }
+}
+
+class FakeShiftScheduleDao(
+    private val staffDao: FakeStaffDao,
+    initial: List<ShiftScheduleEntry> = emptyList(),
+) : ShiftScheduleDao {
+    val schedules = MutableStateFlow(initial)
+
+    private fun ShiftScheduleEntry.withStaff(): ShiftScheduleWithStaff {
+        val person = staffDao.staff.value.find { it.id == staffId }
+        return ShiftScheduleWithStaff(
+            schedule = this,
+            staffName = person?.name ?: "",
+            staffRole = person?.role ?: com.example.qahwamanager.data.model.StaffRole.WAITER,
+        )
+    }
+
+    override fun observeForDate(dateKey: String): Flow<List<ShiftScheduleWithStaff>> =
+        combine(schedules, staffDao.staff) { list, _ ->
+            list.filter { !it.isDeleted && (it.isFixedDaily || it.dateKey == dateKey) }
+                .sortedWith(compareBy<ShiftScheduleEntry> { it.startTime }.thenBy { it.id })
+                .map { it.withStaff() }
+        }
+
+    override fun observeAll(): Flow<List<ShiftScheduleWithStaff>> =
+        combine(schedules, staffDao.staff) { list, _ ->
+            list.filter { !it.isDeleted }
+                .sortedWith(
+                    compareByDescending<ShiftScheduleEntry> { it.isFixedDaily }
+                        .thenByDescending { it.dateKey }
+                        .thenBy { it.startTime }
+                )
+                .map { it.withStaff() }
+        }
+
+    override suspend fun getAllSnapshot(): List<ShiftScheduleEntry> = schedules.value
+    override suspend fun getById(id: Long): ShiftScheduleEntry? = schedules.value.find { it.id == id }
+    override suspend fun getByRemoteId(remoteId: String): ShiftScheduleEntry? =
+        schedules.value.find { it.remoteId == remoteId }
+
+    override suspend fun insert(entry: ShiftScheduleEntry): Long {
+        val id = (schedules.value.maxOfOrNull { it.id } ?: 0L) + 1L
+        schedules.update { it + entry.copy(id = id) }
+        return id
+    }
+
+    override suspend fun update(entry: ShiftScheduleEntry) {
+        schedules.update { list -> list.map { if (it.id == entry.id) entry else it } }
     }
 }
