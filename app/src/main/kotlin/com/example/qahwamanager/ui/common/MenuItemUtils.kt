@@ -11,9 +11,7 @@ import java.util.Locale
  */
 @Composable
 fun MenuItem.getLocalizedName(): String {
-    val config = LocalConfiguration.current
-    val locale = if (!config.locales.isEmpty) config.locales[0] else Locale.getDefault()
-    return getLocalizedName(locale)
+    return getLocalizedName(LocalConfiguration.current.locales[0])
 }
 
 /**

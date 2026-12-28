@@ -67,6 +67,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -774,7 +775,7 @@ private fun WeekDayCalendarCard(
                             color = BrandAmberGold,
                         ) {
                             Text(
-                                text = stringResource(R.string.today).uppercase(Locale.getDefault()),
+                                text = stringResource(R.string.today).uppercase(LocalConfiguration.current.locales[0]),
                                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                                 fontWeight = FontWeight.ExtraBold,
                                 color = BrandForestDeep,

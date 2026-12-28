@@ -7,7 +7,6 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import androidx.core.app.NotificationCompat
-import androidx.core.app.NotificationManagerCompat
 import com.example.qahwamanager.MainActivity
 import com.example.qahwamanager.R
 import com.example.qahwamanager.ui.common.AppLocaleManager
@@ -120,8 +119,7 @@ object CoOwnerAlertNotifier {
             .setAutoCancel(true)
             .build()
 
-        NotificationManagerCompat.from(context).notify(notificationId, notification)
-        return true
+        return NotificationContextHelper.postNotification(context, notificationId, notification)
     }
 
     private fun ensureChannel(context: Context) {

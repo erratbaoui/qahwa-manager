@@ -7,7 +7,6 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import androidx.core.app.NotificationCompat
-import androidx.core.app.NotificationManagerCompat
 import com.example.qahwamanager.MainActivity
 import com.example.qahwamanager.R
 import com.example.qahwamanager.data.model.InventoryItem
@@ -89,7 +88,7 @@ object LowStockNotifier {
             .setAutoCancel(true)
             .build()
 
-        NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
+        if (!NotificationContextHelper.postNotification(context, NOTIFICATION_ID, notification)) return false
         prefs.edit().putLong(KEY_LAST_NOTIFIED_MS, nowMs).apply()
         return true
     }

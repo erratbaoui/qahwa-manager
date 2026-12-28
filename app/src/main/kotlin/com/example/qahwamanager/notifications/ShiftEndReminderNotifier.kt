@@ -144,7 +144,7 @@ object ShiftEndReminderNotifier {
             )
             .build()
 
-        NotificationManagerCompat.from(context).notify(notifId, notification)
+        if (!NotificationContextHelper.postNotification(context, notifId, notification)) return false
 
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val active = prefs.getStringSet(KEY_ACTIVE_KEYS, emptySet()).orEmpty().toMutableSet()
