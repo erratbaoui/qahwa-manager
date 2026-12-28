@@ -7,7 +7,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import com.example.qahwamanager.R
 import com.example.qahwamanager.data.model.Order
-import com.example.qahwamanager.data.model.OrderStatus
 import com.example.qahwamanager.data.model.StaffRole
 import com.example.qahwamanager.data.model.isTakeaway
 import java.text.SimpleDateFormat
@@ -17,15 +16,6 @@ import java.text.SimpleDateFormat
 fun tableLabel(order: Order): String =
     if (order.isTakeaway) stringResource(R.string.takeaway)
     else stringResource(R.string.table_label, order.tableNumber)
-
-@Composable
-fun statusLabel(status: OrderStatus): String = stringResource(
-    when (status) {
-        OrderStatus.OPEN -> R.string.status_open
-        OrderStatus.PAID -> R.string.status_paid
-        OrderStatus.CANCELLED -> R.string.status_cancelled
-    }
-)
 
 @Composable
 fun roleLabel(role: StaffRole): String = stringResource(

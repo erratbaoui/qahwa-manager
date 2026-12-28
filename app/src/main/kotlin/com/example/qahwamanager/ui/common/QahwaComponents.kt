@@ -65,7 +65,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.example.qahwamanager.R
-import com.example.qahwamanager.data.model.OrderStatus
 import com.example.qahwamanager.ui.theme.BrandAmberGold
 import com.example.qahwamanager.ui.theme.BrandCoffeeBrown
 import com.example.qahwamanager.ui.theme.BrandCream
@@ -485,47 +484,6 @@ fun QahwaSecondaryButton(
     }
 }
 
-@Composable
-fun QahwaDestructiveButton(
-    text: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    leadingIcon: ImageVector? = null,
-) {
-    val qColors = QahwaTheme.colors
-    OutlinedButton(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = modifier.height(52.dp),
-        shape = RoundedCornerShape(14.dp),
-        colors = ButtonDefaults.outlinedButtonColors(
-            contentColor = qColors.error,
-            disabledContentColor = qColors.error.copy(alpha = 0.38f),
-        ),
-        border = BorderStroke(
-            1.dp,
-            if (enabled) qColors.error.copy(alpha = 0.55f) else qColors.divider,
-        ),
-        contentPadding = PaddingValues(horizontal = 20.dp),
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
-        ) {
-            if (leadingIcon != null) {
-                Icon(
-                    imageVector = leadingIcon,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                )
-                Spacer(Modifier.width(8.dp))
-            }
-            Text(text, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium)
-        }
-    }
-}
-
 // ── Text Fields ──────────────────────────────────────────────────────────────
 
 @Composable
@@ -625,42 +583,6 @@ fun QahwaCard(
             elevation = CardDefaults.cardElevation(defaultElevation = elevation),
             border = borderStroke,
         ) { content() }
-    }
-}
-
-// ── Status Badges ────────────────────────────────────────────────────────────
-
-@Composable
-fun QahwaStatusBadge(status: OrderStatus) {
-    val qColors = QahwaTheme.colors
-    val (bg, fg, labelRes) = when (status) {
-        OrderStatus.OPEN -> Triple(
-            qColors.goldAccent.copy(alpha = 0.16f),
-            if (qColors.isDark) qColors.goldAccent else BrandCoffeeBrown,
-            R.string.status_open,
-        )
-        OrderStatus.PAID -> Triple(
-            qColors.success.copy(alpha = 0.16f),
-            qColors.success,
-            R.string.status_paid,
-        )
-        OrderStatus.CANCELLED -> Triple(
-            qColors.error.copy(alpha = 0.16f),
-            qColors.error,
-            R.string.status_cancelled,
-        )
-    }
-    Surface(
-        shape = RoundedCornerShape(6.dp),
-        color = bg,
-    ) {
-        Text(
-            text = stringResource(labelRes),
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = fg,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-        )
     }
 }
 

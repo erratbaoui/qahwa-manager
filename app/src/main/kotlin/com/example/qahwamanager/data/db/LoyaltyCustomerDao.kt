@@ -7,7 +7,6 @@ import androidx.room.Query
 import androidx.room.Update
 import com.example.qahwamanager.data.model.LoyaltyCustomer
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOf
 
 @Dao
 interface LoyaltyCustomerDao {
@@ -31,14 +30,4 @@ interface LoyaltyCustomerDao {
 
     @Update
     suspend fun update(customer: LoyaltyCustomer)
-}
-
-object EmptyLoyaltyCustomerDao : LoyaltyCustomerDao {
-    override fun observeAll(): Flow<List<LoyaltyCustomer>> = flowOf(emptyList())
-    override suspend fun getAllSnapshot(): List<LoyaltyCustomer> = emptyList()
-    override suspend fun getById(id: Long): LoyaltyCustomer? = null
-    override suspend fun getByRemoteId(remoteId: String): LoyaltyCustomer? = null
-    override suspend fun getByPhone(phone: String): LoyaltyCustomer? = null
-    override suspend fun insert(customer: LoyaltyCustomer): Long = 0L
-    override suspend fun update(customer: LoyaltyCustomer) = Unit
 }
